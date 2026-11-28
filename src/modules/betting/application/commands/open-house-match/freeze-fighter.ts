@@ -1,5 +1,5 @@
 import { Fighter } from '../../../../combat/domain/fighter';
-import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
+import { PublishedHero } from '../../../../catalog-client/published-hero';
 
 export function freeze(hero: PublishedHero): Fighter {
   return new Fighter(

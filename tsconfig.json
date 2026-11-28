@@ -16,6 +16,11 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "forceConsistentCasingInFileNames": false,
-    "noFallthroughCasesInSwitch": false
-  }
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@bet-herox/contracts": ["libs/contracts/src/index.ts"],
+      "@bet-herox/service-host": ["libs/service-host/src/index.ts"]
+    }
+  },
+  "exclude": ["apps", "libs", "dist", "node_modules"]
 }

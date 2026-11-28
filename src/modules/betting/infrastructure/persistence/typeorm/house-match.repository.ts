@@ -4,13 +4,17 @@ import { DataSource, Repository } from 'typeorm';
 import { HouseMatch } from '../../../domain/house-match';
 import { RewardsPaid } from '../../../domain/events/rewards-paid.event';
 import { HouseMatchNotFoundException } from '../../../domain/exceptions/stake-refused.exception';
-import { HouseMatchQuery } from '../../../domain/house-match.query';
+import {
+  CatalogHeroName,
+  HouseMatchQuery,
+} from '../../../domain/house-match.query';
 import { HouseMatchRepository } from '../../../domain/repositories/house-match.repository';
 import { Stake } from '../../../domain/stake';
 import { Phase } from '../../../domain/phase';
 import { HouseMatchOrmEntity } from './house-match.orm-entity';
 import { rowToMatch, toMatchColumns } from './house-match.mapper';
 import { placeStakeIn, settleIn } from './house-match.statements';
+import { assembleStatistics } from './statistics';
 
 @Injectable()
 export class TypeOrmHouseMatchRepository
@@ -145,56 +149,30 @@ export class TypeOrmHouseMatchRepository
     );
   }
 
-  async findStatistics(id?: number): Promise<Array<Record<string, unknown>>> {
-    if (id !== undefined) {
-      const query = `
-        WITH win_table AS (
-          SELECT COUNT(id) AS lose_num, loser, winner
-          FROM house_matches
-          WHERE loser = ?
-          GROUP BY winner
-        ),
-        lose_table AS (
-          SELECT COUNT(id) AS win_num, loser, winner
-          FROM house_matches
-          WHERE winner = ?
-          GROUP BY loser
-        ),
-        hero_table AS (
-          SELECT id, name FROM heroes WHERE id != ?
-        )
-        SELECT
-          id,
-          name,
-          win_num,
-          lose_num,
-          (win_num / lose_num) AS percent,
-          (win_num + lose_num) AS total
-        FROM hero_table
-        LEFT JOIN lose_table ON hero_table.id = lose_table.loser
-        LEFT JOIN win_table ON hero_table.id = win_table.winner
-      `;
-      return this.orm.query(query, [id, id, id]);
-    }
+  async findStatistics(
+    heroes: CatalogHeroName[],
+    heroId?: number,
+  ): Promise<Array<Record<string, unknown>>> {
+    const wins =
+      heroId === undefined
+        ? await this.counts('winner')
+        : await this.counts('loser', { column: 'winner', id: heroId });
+    const losses =
+      heroId === undefined
+        ? await this.counts('loser')
+        : await this.counts('winner', { column: 'loser', id: heroId });
+    return assembleStatistics(heroes, wins, losses, heroId);
+  }
 
-    const query = `
-      WITH win_table AS (
-        SELECT COUNT(id) AS win, winner FROM house_matches GROUP BY winner ORDER BY win
-      ),
-      lose_table AS (
-        SELECT COUNT(id) AS lose, loser FROM house_matches GROUP BY loser ORDER BY lose
-      )
-      SELECT
-        id,
-        name,
-        win,
-        lose,
-        (win / lose) AS percent,
-        (win + lose) AS total
-      FROM heroes
-      LEFT JOIN lose_table ON heroes.id = lose_table.loser
-      LEFT JOIN win_table ON heroes.id = win_table.winner
-    `;
-    return this.orm.query(query);
+  private async counts(
+    grouped: 'loser' | 'winner',
+    filter?: { column: 'loser' | 'winner'; id: number },
+  ): Promise<Map<number, number>> {
+    const sql = filter
+      ? `SELECT ${grouped} AS heroId, COUNT(id) AS total FROM house_matches WHERE ${filter.column} = ? GROUP BY ${grouped}`
+      : `SELECT ${grouped} AS heroId, COUNT(id) AS total FROM house_matches GROUP BY ${grouped}`;
+    const rows: Array<{ heroId: number; total: number }> =
+      await this.dataSource.query(sql, filter ? [filter.id] : []);
+    return new Map(rows.map((row) => [Number(row.heroId), Number(row.total)]));
   }
 }

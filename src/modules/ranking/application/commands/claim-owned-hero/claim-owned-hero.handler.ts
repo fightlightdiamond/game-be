@@ -1,12 +1,6 @@
-import {
-  CommandHandler,
-  EventBus,
-  ICommandHandler,
-  QueryBus,
-} from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { HttpException, HttpStatus, Inject } from '@nestjs/common';
-import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
-import { GetPublishedHeroQuery } from '../../../../hero-catalog/application/queries/get-published-hero/get-published-hero.query';
+import { CatalogClient } from '../../../../catalog-client/catalog-client';
 import { OwnedHeroClaimed } from '../../../domain/events/owned-hero-claimed.event';
 import { OwnedHero } from '../../../domain/owned-hero';
 import {
@@ -22,17 +16,14 @@ export class ClaimOwnedHeroHandler
   constructor(
     @Inject(OWNED_HERO_REPOSITORY)
     private readonly heroes: OwnedHeroRepository,
-    private readonly queryBus: QueryBus,
     @Inject(EventBus)
     private readonly eventBus: EventBus,
+    private readonly catalog: CatalogClient,
   ) {}
 
   async execute(command: ClaimOwnedHeroCommand): Promise<OwnedHero> {
     const existing = await this.heroes.findByAccountId(command.accountId);
-    const hero = await this.queryBus.execute<
-      GetPublishedHeroQuery,
-      PublishedHero | null
-    >(new GetPublishedHeroQuery(command.heroId));
+    const hero = await this.catalog.publishedHero(command.heroId);
     if (!hero) {
       throw new HttpException('Catalog hero not found', HttpStatus.NOT_FOUND);
     }

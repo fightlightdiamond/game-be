@@ -5,8 +5,6 @@ import { BullModule } from '@nestjs/bull';
 
 import { CombatModule } from '../combat/combat.module';
 import { IdentityModule } from '../identity/identity.module';
-import { HeroCatalogModule } from '../hero-catalog/hero-catalog.module';
-
 import { HouseMatchOrmEntity } from './infrastructure/persistence/typeorm/house-match.orm-entity';
 import { StakeOrmEntity } from './infrastructure/persistence/typeorm/stake.orm-entity';
 import { TypeOrmHouseMatchRepository } from './infrastructure/persistence/typeorm/house-match.repository';
@@ -39,7 +37,6 @@ import { HouseMatchController } from './presentation/http/house-match.controller
     BullModule.registerQueue({ name: 'bet' }),
     CombatModule,
     IdentityModule,
-    HeroCatalogModule,
   ],
   controllers: [StakeController, HouseMatchController],
   providers: [

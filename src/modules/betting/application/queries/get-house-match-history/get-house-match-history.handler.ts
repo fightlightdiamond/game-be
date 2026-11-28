@@ -1,5 +1,6 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
+import { CatalogClient } from '../../../../catalog-client/catalog-client';
 import {
   HOUSE_MATCH_QUERY,
   HouseMatchQuery,
@@ -14,9 +15,11 @@ export class GetHouseMatchHistoryHandler
   constructor(
     @Inject(HOUSE_MATCH_QUERY)
     private readonly matches: HouseMatchQuery,
+    private readonly catalog: CatalogClient,
   ) {}
 
   async execute(): Promise<Array<Record<string, unknown>>> {
-    return this.matches.findStatistics();
+    const heroes = await this.catalog.publishedHeroes();
+    return this.matches.findStatistics(heroes);
   }
 }

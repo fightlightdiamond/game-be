@@ -1,15 +1,10 @@
-import {
-  CommandHandler,
-  EventBus,
-  ICommandHandler,
-  QueryBus,
-} from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
+import { CatalogClient } from '../../../../catalog-client/catalog-client';
+import { PublishedHero } from '../../../../catalog-client/published-hero';
 import { CombatEngine } from '../../../../combat/domain/combat-engine';
-import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
-import { GetHeroPairQuery } from '../../../../hero-catalog/application/queries/get-hero-pair/get-hero-pair.query';
 import { NameQueueConstant } from '../../../../../shared/constants/name-queue.constant';
 import { HouseFighter } from '../../../domain/house-fighter';
 import { HouseMatch } from '../../../domain/house-match';
@@ -28,7 +23,6 @@ export class OpenHouseMatchHandler
   implements ICommandHandler<OpenHouseMatchCommand>
 {
   constructor(
-    private readonly queryBus: QueryBus,
     @Inject(HOUSE_MATCH_REPOSITORY)
     private readonly houseMatches: HouseMatchRepository,
     private readonly combatEngine: CombatEngine,
@@ -36,13 +30,11 @@ export class OpenHouseMatchHandler
     private readonly betQueue: Queue,
     @Inject(EventBus)
     private readonly eventBus: EventBus,
+    private readonly catalog: CatalogClient,
   ) {}
 
   async execute(): Promise<HouseMatch> {
-    const [heroA, heroB] = await this.queryBus.execute<
-      GetHeroPairQuery,
-      [PublishedHero, PublishedHero]
-    >(new GetHeroPairQuery());
+    const [heroA, heroB] = await this.catalog.publishedPair();
     const result = this.combatEngine.simulate(freeze(heroA), freeze(heroB));
     const opened = HouseMatch.open(
       [publicFighter(heroA), publicFighter(heroB)],

@@ -1,19 +1,13 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { HeroOrmEntity } from '../../modules/hero-catalog/infrastructure/persistence/typeorm/hero.orm-entity';
+import { CatalogClient } from '../../modules/catalog-client/catalog-client';
 
 @Injectable()
 export class HeroExistsPipe implements PipeTransform {
-  constructor(
-    @InjectRepository(HeroOrmEntity)
-    private heroRepository: Repository<HeroOrmEntity>,
-  ) {}
+  constructor(private readonly catalog: CatalogClient) {}
 
   async transform(value: any) {
-    try {
-      await this.heroRepository.findOneByOrFail({ id: value });
-    } catch (e) {
+    const hero = await this.catalog.publishedHero(Number(value));
+    if (!hero) {
       throw new BadRequestException('Hero not found');
     }
     return value;

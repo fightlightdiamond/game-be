@@ -15,7 +15,7 @@ import { SocketModule } from './shared/infrastructure/socket/socket.module';
 
 // Feature modules
 import { IdentityModule } from './modules/identity/identity.module';
-import { HeroCatalogModule } from './modules/hero-catalog/hero-catalog.module';
+import { CatalogClientModule } from './modules/catalog-client/catalog-client.module';
 import { CombatModule } from './modules/combat/combat.module';
 import { HouseBettingModule } from './modules/betting/house-betting.module';
 import { RankingModule } from './modules/ranking/ranking.module';
@@ -66,7 +66,7 @@ import GraphqlConfig from './config/graphql.config';
     // Feature bounded contexts
     IdentityModule,
     LedgerModule,
-    HeroCatalogModule,
+    CatalogClientModule,
     CombatModule,
     HouseBettingModule,
     RankingModule,

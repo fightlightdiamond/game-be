@@ -4,25 +4,16 @@ import {
   ValidatorConstraintInterface,
 } from 'class-validator';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { HeroOrmEntity } from '../../modules/hero-catalog/infrastructure/persistence/typeorm/hero.orm-entity';
+import { CatalogClient } from '../../modules/catalog-client/catalog-client';
 
 @ValidatorConstraint({ name: 'HeroExists', async: true })
 @Injectable()
 export class HeroExistsRule implements ValidatorConstraintInterface {
-  constructor(
-    @InjectRepository(HeroOrmEntity)
-    private heroRepository: Repository<HeroOrmEntity>,
-  ) {}
+  constructor(private readonly catalog: CatalogClient) {}
 
   async validate(value: number) {
-    try {
-      await this.heroRepository.findOneByOrFail({ id: value });
-    } catch (e) {
-      return false;
-    }
-    return true;
+    const hero = await this.catalog.publishedHero(value);
+    return hero !== null;
   }
 
   defaultMessage(args: ValidationArguments) {

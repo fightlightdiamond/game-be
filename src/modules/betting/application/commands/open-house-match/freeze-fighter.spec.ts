@@ -1,4 +1,4 @@
-import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
+import { PublishedHero } from '../../../../catalog-client/published-hero';
 import { freeze } from './freeze-fighter';
 
 describe('freeze', () => {

@@ -1,12 +1,7 @@
-import {
-  CommandHandler,
-  EventBus,
-  ICommandHandler,
-  QueryBus,
-} from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { HttpException, HttpStatus, Inject } from '@nestjs/common';
-import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
-import { GetPublishedHeroQuery } from '../../../../hero-catalog/application/queries/get-published-hero/get-published-hero.query';
+import { CatalogClient } from '../../../../catalog-client/catalog-client';
+import { PublishedHero } from '../../../../catalog-client/published-hero';
 import { CombatEngine } from '../../../../combat/domain/combat-engine';
 import { Challenge } from '../../../domain/challenge';
 import { ChallengeCompleted } from '../../../domain/events/challenge-completed.event';
@@ -30,9 +25,9 @@ export class ChallengeHandler implements ICommandHandler<ChallengeCommand> {
     @Inject(CHALLENGE_REPOSITORY)
     private readonly challenges: ChallengeRepository,
     private readonly combatEngine: CombatEngine,
-    private readonly queryBus: QueryBus,
     @Inject(EventBus)
     private readonly eventBus: EventBus,
+    private readonly catalog: CatalogClient,
   ) {}
 
   async execute(command: ChallengeCommand) {
@@ -101,10 +96,7 @@ export class ChallengeHandler implements ICommandHandler<ChallengeCommand> {
   }
 
   private async catalogHero(heroId: number): Promise<PublishedHero> {
-    const hero = await this.queryBus.execute<
-      GetPublishedHeroQuery,
-      PublishedHero | null
-    >(new GetPublishedHeroQuery(heroId));
+    const hero = await this.catalog.publishedHero(heroId);
     if (!hero) {
       throw new HttpException(
         `Catalog hero ${heroId} not found`,
