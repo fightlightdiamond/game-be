@@ -30,7 +30,7 @@ Invest by how much the rules differentiate the product, not by how many tables t
 
 ### Core domain
 
-**Combat** is the only core domain. Its concepts are `Fighter` (input data), `Trait`, and `CombatResult` (output data). Its rules are the 11 traits, the blow, turn order by speed, and the stop before turn 20. The formulas are in [concepts.md](./concepts.md). House betting and ranked challenge both call this domain. A trait change is a rule change for both callers. Combat does not import stakes, Elo, or accounts.
+**Combat** is the only core domain. Its concepts are `Fighter` (input data), `Trait`, and `CombatResult` (output data). Combat reads the first and writes the second. The rules sit in `Trait` and the turn loop, not in those two values. The rules are the 11 traits, the blow, turn order by speed, and the stop before turn 20. The formulas are in [concepts.md](./concepts.md). House betting and ranked challenge both call this domain. A trait change is a rule change for both callers. Combat does not import stakes, Elo, or accounts.
 
 ### Supporting domains
 
@@ -43,13 +43,9 @@ These slices have their own rules. They are not the core. House betting and rost
 
 Gems are part of roster. A drop listens to `RewardsPaid`. It is not a rule of the match.
 
-**Daily login grant** is a supporting rule with no context of its own. On a successful login, if that account has not been granted for the current calendar day in `Asia/Ho_Chi_Minh`, ensure a `Balance` exists (create it at 0 when it does not) and call ledger `credit(100)`. Later logins on the same day do not credit. The ledger does not know what a day or a login is.
-
 ### Reference data
 
 `Hero` in the catalog is a name and base stats. The trait name is that hero name. No invariant, formula, or state transition attaches to that row. It is source data for Combat. House betting and roster read it and freeze a `Fighter` when a simulation starts. It is not a domain and it has no aggregate. Outside the catalog, do not call an owned hero or a fighter a `Hero`.
-
-`Fighter` and `CombatResult` are also data. Combat reads the first and writes the second. The rules sit in `Trait` and the turn loop, not in the stored log.
 
 ### Generic domain
 
@@ -63,8 +59,12 @@ These have no business rule. Wrap a library.
 
 | Capability | Use | Holds no rule for |
 |---|---|---|
-| Account | Passport, JWT, bcrypt, email confirmation, address | Balance, heroes, stakes. Login does invoke one supporting rule, the daily grant, which is not an account rule |
+| Account | Passport, JWT, bcrypt, email confirmation, address | Balance, heroes, stakes. Login is the moment the daily grant runs. That grant is not an account rule |
 | Notification | Socket.IO, email, Redis | When a match opens, is revealed, or is settled. It does not run the match clock |
+
+### A rule with no domain
+
+**Daily login grant** is not a domain and has no context. On a successful login, if that account has not been granted for the current calendar day in `Asia/Ho_Chi_Minh`, ensure a `Balance` exists (create it at 0 when it does not) and call ledger `credit(100)`. Later logins on the same day do not credit. The ledger does not know what a day or a login is.
 
 ## 3. Ubiquitous language
 

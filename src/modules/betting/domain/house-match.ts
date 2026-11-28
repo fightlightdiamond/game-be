@@ -98,7 +98,12 @@ export class HouseMatch {
     };
   }
 
-  placeStake(accountId: number, heroId: number, amount: number): Stake {
+  placeStake(
+    accountId: number,
+    heroId: number,
+    amount: number,
+    existing: Stake | null,
+  ): Stake {
     if (this.phase !== Phase.Open) {
       throw new StakeRefusedException('A stake is accepted only while Open');
     }
@@ -109,6 +114,11 @@ export class HouseMatch {
     if (!onTheCard) {
       throw new StakeRefusedException(
         'A stake is on one of the two catalog heroes',
+      );
+    }
+    if (existing) {
+      throw new StakeRefusedException(
+        'An account places one stake on a house match',
       );
     }
     return new Stake(0, accountId, this.id, heroId, amount);

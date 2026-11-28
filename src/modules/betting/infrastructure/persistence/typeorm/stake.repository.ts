@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { StakeRepository } from '../../../domain/repositories/stake.repository';
+import { StakeQuery } from '../../../domain/stake.query';
 import { Stake } from '../../../domain/stake';
 import { StakeOrmEntity } from './stake.orm-entity';
 
 @Injectable()
-export class TypeOrmStakeRepository implements StakeRepository {
+export class TypeOrmStakeQuery implements StakeQuery {
   constructor(
     @InjectRepository(StakeOrmEntity)
     private readonly orm: Repository<StakeOrmEntity>,

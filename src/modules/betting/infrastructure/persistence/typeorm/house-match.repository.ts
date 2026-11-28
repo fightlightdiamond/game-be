@@ -4,6 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { HouseMatch } from '../../../domain/house-match';
 import { RewardsPaid } from '../../../domain/events/rewards-paid.event';
 import { HouseMatchNotFoundException } from '../../../domain/exceptions/stake-refused.exception';
+import { HouseMatchQuery } from '../../../domain/house-match.query';
 import { HouseMatchRepository } from '../../../domain/repositories/house-match.repository';
 import { Stake } from '../../../domain/stake';
 import { Phase } from '../../../domain/phase';
@@ -12,7 +13,9 @@ import { rowToMatch, toMatchColumns } from './house-match.mapper';
 import { placeStakeIn, settleIn } from './house-match.statements';
 
 @Injectable()
-export class TypeOrmHouseMatchRepository implements HouseMatchRepository {
+export class TypeOrmHouseMatchRepository
+  implements HouseMatchRepository, HouseMatchQuery
+{
   constructor(
     @InjectRepository(HouseMatchOrmEntity)
     private readonly orm: Repository<HouseMatchOrmEntity>,

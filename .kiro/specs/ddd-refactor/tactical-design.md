@@ -1,8 +1,8 @@
 # Tactical Design — bet-herox
 
-This file records how the model is built inside a context. It has domain events, invariants, and the entities and value objects of each aggregate. Repositories are not in this file yet.
+This file records how the model is built inside a context. It has domain events, invariants, the entities and value objects of each aggregate, the domain services, and the repository interfaces. The TypeORM classes that implement those interfaces are not in this file.
 
-The words are in [ubiquitous-language.md](./ubiquitous-language.md). That file wins on the word. [concepts.md](./concepts.md) wins on whether a named thing is a concept, data, or a rule. [strategic-design.md](./strategic-design.md) wins on which context owns a fact and which facts leave that context. This file wins on the payload of a domain event, on who may handle it, on which rule is an invariant together with the transaction that keeps it, and on whether a named thing is an entity or a value object. It does not add a fact or a rule those files do not already name.
+The words are in [ubiquitous-language.md](./ubiquitous-language.md). That file wins on the word. [concepts.md](./concepts.md) wins on whether a named thing is a concept, data, or a rule. [strategic-design.md](./strategic-design.md) wins on which context owns a fact and which facts leave that context. This file wins on the payload of a domain event, on who may handle it, on which rule is an invariant together with the transaction that keeps it, on whether a named thing is an entity or a value object, and on whether an operation is a domain service or a repository of one aggregate root. It does not add a fact or a rule those files do not already name.
 
 ## 1. Domain events
 
@@ -245,3 +245,93 @@ The catalog row also stores the text columns `story`, `guide`, and `skill`. Thos
 | Value | `Address` | Street, city, and country, or none |
 
 Notification and the login grant have no entity.
+
+## 4. Domain services and repositories
+
+A domain service is a stateless operation in the domain language. It does not belong to one entity or one value object. It does not load a root, it does not save, and it does not open a transaction.
+
+A formula that [concepts.md](./concepts.md) already states stays a formula. An operation that commits an aggregate is not a domain service. The application calls the service or the formula, then a repository commits.
+
+A repository interface lives in the domain and names the load and the store of one aggregate root. The class that talks to MySQL lives in infrastructure. A read that does not reconstitute that root in order to change it is a query. It is not a method of the repository.
+
+A port is a contract for something outside the aggregate: money, the clock, a roll, or the claim of a calendar day. A port is not a repository.
+
+### Domain service
+
+| Service | Contract | Why it is not a method of one entity |
+|---|---|---|
+| `simulate` | `simulate(home, away) → CombatResult`. The existing type is `CombatEngine` | The fight belongs to neither fighter. Combat has no aggregate and stores nothing. House betting calls it from `open`. Roster calls it from `challenge` |
+
+The eleven trait formulas stay in [concepts.md](./concepts.md). `RandomSource` is the port that supplies a roll to `simulate`. The service does not choose `Math.random` itself.
+
+### Operations that stay where they already are
+
+| Operation | Kind | Who uses it |
+|---|---|---|
+| `nextElo` | Formula. One new Elo number from the current number, the opponent's number, and an outcome of 0 or 1, with `kFactor` 20 | The `challenge` command applies it to each `OwnedHero`, then saves both roots |
+| `winningPayouts` | Formula. A winning stake is credited `amount × 2` | `HouseMatch.settle` builds the credit list. The repository commits that list |
+| `levelUpGem` | Formula. The spent count and whether the next level is gained | The gem repository commits the two stacks |
+| `droppedType` | Formula. A roll above 5 adds nothing. Otherwise the type is one of the six | `drop` calls the gem repository only when a type is chosen |
+| `calendarDay`, `shouldGrant` | The login-grant rule | The login command claims the day, then `credit(100)` |
+
+`placeStake`, `settle`, `claim`, `allocatePoints`, `levelUp`, `challenge`, `drop`, and `levelUpGem` commit through a repository. They are the application operations already named in sections 2 and 3.
+
+### Repositories
+
+Each method below loads or stores the root named in the heading. The cross-aggregate commits from section 2 stay on the repository of the root that owns the business row, in the same transaction as the balance or the second stack.
+
+#### `HouseMatch`
+
+| Method | What it commits or loads |
+|---|---|
+| `findById` | One match |
+| `findCurrent` | The match that is `Open` or `Revealed`, or none |
+| `open` | Inserts the match when none is in play. Returns that match and whether this call created it |
+| `save` | The phase change of a match already stored. `reveal` uses this |
+| `placeStake` | The new stake and its debit, in one transaction. The root decides that the stake is allowed. This method stores that decision |
+| `settle` | The winning credits and the `Settled` mark, in one transaction. Returns nothing when a second settle changes no row |
+
+`Stake` has no repository. A stake is stored only by `placeStake`. A query may read one account's stake on one match. That query does not save.
+
+Statistics and house-match history are queries. They read rows for a screen. They are not methods of this repository.
+
+#### `OwnedHero`
+
+| Method | What it commits or loads |
+|---|---|
+| `findById` | One owned hero |
+| `findByAccountId` | The one owned hero of an account, or none |
+| `save` | `claim`, `allocatePoints`, `levelUp`, and the Elo number written by `challenge` |
+
+The leaderboard is a query. It reads many owned heroes ordered by Elo and saves nothing.
+
+#### `Challenge`
+
+| Method | What it commits or loads |
+|---|---|
+| `save` | The record of one `simulate` |
+| `findByOwnedHeroId` | The challenges whose winner or loser is that owned hero |
+
+`challenge` saves each `OwnedHero` through that hero's repository, then saves this root.
+
+#### `Gem`
+
+One stack is one root. `levelUpGem` commits two roots, so the contract is the commit, not a single `save` of one stack.
+
+| Method | What it commits |
+|---|---|
+| `addLevelOne` | One level-1 gem of that type for that account. `drop` calls this only when `droppedType` returns a type |
+| `levelUp` | The spent stack and the next-level stack of that account and type, in one transaction. The caller passes the roll. The method returns whether the next level was gained |
+
+### Ports and reads that are not repositories
+
+| Contract | Kind | What it is for |
+|---|---|---|
+| `Ledger` | Port | `debit` and `credit` of one `AccountId`. There is no `Balance` repository and no load-then-save of the amount |
+| `GrantedDay` | Port | Claim or release the calendar day of one account. `claim` applies `shouldGrant` |
+| `Clock` | Port | The instant the login grant turns into a calendar day |
+| `Roll` | Port | The integer for `drop` and for `levelUp` |
+| `RandomSource` | Port | The integer for `simulate` |
+| Catalog read | Read | `findById`, `findByName`, `listAll`, and `getPair`. `getPair` returns two distinct catalog heroes with `status` 1. This is not an aggregate repository. Callers outside the catalog receive `PublishedHero` |
+| `HeroRead` | Read | `story`, `guide`, and `skill` for `GET /heroes`. Those columns are not part of the domain `Hero` |
+| `AccountRepository` | Store of a technical entity | `findById`, `findByEmail`, and `save`. `Account` is not an aggregate. This store does not read or write `Balance` |

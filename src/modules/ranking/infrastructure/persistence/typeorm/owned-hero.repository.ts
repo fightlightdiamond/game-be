@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OwnedHero } from '../../../domain/owned-hero';
+import { LeaderboardQuery } from '../../../domain/leaderboard.query';
 import { OwnedHeroRepository } from '../../../domain/repositories/owned-hero.repository';
 import { rowToOwned, toOwnedColumns } from './owned-hero.mapper';
 import { OwnedHeroOrmEntity } from './owned-hero.orm-entity';
 
 @Injectable()
-export class TypeOrmOwnedHeroRepository implements OwnedHeroRepository {
+export class TypeOrmOwnedHeroRepository
+  implements OwnedHeroRepository, LeaderboardQuery
+{
   constructor(
     @InjectRepository(OwnedHeroOrmEntity)
     private readonly orm: Repository<OwnedHeroOrmEntity>,
@@ -28,10 +31,7 @@ export class TypeOrmOwnedHeroRepository implements OwnedHeroRepository {
     return rowToOwned(saved);
   }
 
-  async findLeaderboard(options: {
-    page: number;
-    limit: number;
-  }): Promise<OwnedHero[]> {
+  async find(options: { page: number; limit: number }): Promise<OwnedHero[]> {
     const rows = await this.orm.find({
       order: { elo: 'DESC' },
       take: options.limit,

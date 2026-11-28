@@ -149,6 +149,23 @@ describe('house match persistence', () => {
     expect(table.stakes).toHaveLength(0);
   });
 
+  it('refuses a second stake from the same account', async () => {
+    const table = new Table();
+    table.matches.push(openRow());
+    table.stakes.push({
+      account_id: 3,
+      house_match_id: 7,
+      hero_id: 9,
+      amount: 10,
+    });
+
+    await expect(placeStakeIn(table.query, 7, 3, 4, 10)).rejects.toBeInstanceOf(
+      StakeRefusedException,
+    );
+    expect(table.stakes).toHaveLength(1);
+    expect(table.accounts[0].balance).toBe(100);
+  });
+
   it('rolls the debit back in the statement order when the balance is too small', async () => {
     const table = new Table();
     table.accounts[0].balance = 5;

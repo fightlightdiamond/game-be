@@ -127,7 +127,7 @@ The ledger does not know a match, a day, or a login. The caller decides the amou
 
 ## Login grant
 
-`login grant` is the name of the rule. It is not a context and not a class of its own.
+`login grant` is the name of the rule. It is not a domain, not a context, and not a class of its own.
 
 Say: on the first login of a calendar day in `Asia/Ho_Chi_Minh`, create a `Balance` at 0 when the account has none, then `credit(100)`. A later login that day does not credit.
 

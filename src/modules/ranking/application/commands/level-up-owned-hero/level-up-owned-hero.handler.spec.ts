@@ -35,7 +35,6 @@ describe('LevelUpOwnedHeroHandler', () => {
       findById: () => Promise.resolve(hero),
       findByAccountId: () => Promise.resolve(hero),
       save: (owned) => Promise.resolve(owned),
-      findLeaderboard: () => Promise.resolve([]),
     };
     const ledger: Ledger = {
       debit: (_accountId, amount) => {
@@ -64,7 +63,6 @@ describe('LevelUpOwnedHeroHandler', () => {
       findById: () => Promise.resolve(hero),
       findByAccountId: () => Promise.resolve(hero),
       save: () => Promise.reject(new Error('save should not run')),
-      findLeaderboard: () => Promise.resolve([]),
     };
     const ledger: Ledger = {
       debit: () => Promise.reject(new InsufficientBalanceException(4, 2)),

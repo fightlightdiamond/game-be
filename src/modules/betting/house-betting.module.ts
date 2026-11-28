@@ -10,10 +10,11 @@ import { HeroCatalogModule } from '../hero-catalog/hero-catalog.module';
 import { HouseMatchOrmEntity } from './infrastructure/persistence/typeorm/house-match.orm-entity';
 import { StakeOrmEntity } from './infrastructure/persistence/typeorm/stake.orm-entity';
 import { TypeOrmHouseMatchRepository } from './infrastructure/persistence/typeorm/house-match.repository';
-import { TypeOrmStakeRepository } from './infrastructure/persistence/typeorm/stake.repository';
+import { TypeOrmStakeQuery } from './infrastructure/persistence/typeorm/stake.repository';
 
+import { HOUSE_MATCH_QUERY } from './domain/house-match.query';
 import { HOUSE_MATCH_REPOSITORY } from './domain/repositories/house-match.repository';
-import { STAKE_REPOSITORY } from './domain/repositories/stake.repository';
+import { STAKE_QUERY } from './domain/stake.query';
 
 import { OpenHouseMatchHandler } from './application/commands/open-house-match/open-house-match.handler';
 import { PlaceStakeHandler } from './application/commands/place-stake/place-stake.handler';
@@ -51,14 +52,18 @@ import { HouseMatchController } from './presentation/http/house-match.controller
     GetStakeHandler,
     GetHouseMatchStatisticsHandler,
     TypeOrmHouseMatchRepository,
-    TypeOrmStakeRepository,
+    TypeOrmStakeQuery,
     HouseMatchScheduler,
     StakeConsumer,
     {
       provide: HOUSE_MATCH_REPOSITORY,
-      useClass: TypeOrmHouseMatchRepository,
+      useExisting: TypeOrmHouseMatchRepository,
     },
-    { provide: STAKE_REPOSITORY, useClass: TypeOrmStakeRepository },
+    {
+      provide: HOUSE_MATCH_QUERY,
+      useExisting: TypeOrmHouseMatchRepository,
+    },
+    { provide: STAKE_QUERY, useExisting: TypeOrmStakeQuery },
   ],
   exports: [CqrsModule],
 })

@@ -108,6 +108,7 @@ A generic domain can have a strict invariant. "A balance is never negative" is a
 | Reference data | A slice was considered, concepts were named, and no rule attached |
 | Technical capability | Login, tokens, mail transport, sockets. The checks are technical. There is no business rule to attach |
 | A stored result | Output data. The rule that produced it lives in the domain that computed it |
+| A rule with no domain | The sentence is real. It was not given its own concepts or a context, so it is not core, supporting, or generic. Some other capability is the moment it runs. The domain that receives the amount does not learn the sentence |
 
 ## 5. Terms from the books, and the words in this note
 

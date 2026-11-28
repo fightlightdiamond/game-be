@@ -16,5 +16,4 @@ export interface HouseMatchRepository {
     amount: number,
   ): Promise<Stake>;
   settle(matchId: number): Promise<RewardsPaid | null>;
-  findStatistics(heroId?: number): Promise<Array<Record<string, unknown>>>;
 }

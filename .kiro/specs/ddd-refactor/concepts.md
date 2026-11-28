@@ -116,7 +116,7 @@ Payout `× 2`, the level-up fee, and the daily 100 are decided by the caller. Th
 
 ## Login grant
 
-A supporting rule with no context of its own. It runs after a successful login.
+A rule with no domain and no context. It runs after a successful login.
 
 On the first login of a calendar day in `Asia/Ho_Chi_Minh`, create a `Balance` at 0 when the account has none, then `credit(100)`. Later logins that day do not credit.
 

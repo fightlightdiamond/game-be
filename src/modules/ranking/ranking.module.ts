@@ -14,6 +14,7 @@ import { GemOrmEntity } from './infrastructure/persistence/typeorm/gem.orm-entit
 import { TypeOrmOwnedHeroRepository } from './infrastructure/persistence/typeorm/owned-hero.repository';
 import { TypeOrmChallengeRepository } from './infrastructure/persistence/typeorm/challenge.repository';
 import { TypeOrmGemRepository } from './infrastructure/persistence/typeorm/gem.repository';
+import { LEADERBOARD_QUERY } from './domain/leaderboard.query';
 import { OWNED_HERO_REPOSITORY } from './domain/repositories/owned-hero.repository';
 import { CHALLENGE_REPOSITORY } from './domain/repositories/challenge.repository';
 import { GEM_REPOSITORY } from './domain/repositories/gem.repository';
@@ -64,7 +65,11 @@ import { GemController } from './presentation/http/gem.controller';
     TypeOrmOwnedHeroRepository,
     TypeOrmChallengeRepository,
     TypeOrmGemRepository,
-    { provide: OWNED_HERO_REPOSITORY, useClass: TypeOrmOwnedHeroRepository },
+    {
+      provide: OWNED_HERO_REPOSITORY,
+      useExisting: TypeOrmOwnedHeroRepository,
+    },
+    { provide: LEADERBOARD_QUERY, useExisting: TypeOrmOwnedHeroRepository },
     { provide: CHALLENGE_REPOSITORY, useClass: TypeOrmChallengeRepository },
     { provide: GEM_REPOSITORY, useClass: TypeOrmGemRepository },
     { provide: ROLL, useClass: MathRoll },

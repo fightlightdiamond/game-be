@@ -4,13 +4,9 @@ import {
   debitBalance,
 } from '../../../../ledger/infrastructure/typeorm-ledger';
 import { RewardsPaid } from '../../../domain/events/rewards-paid.event';
-import {
-  HouseMatchNotFoundException,
-  StakeRefusedException,
-} from '../../../domain/exceptions/stake-refused.exception';
+import { HouseMatchNotFoundException } from '../../../domain/exceptions/stake-refused.exception';
 import { Phase } from '../../../domain/phase';
 import { Stake } from '../../../domain/stake';
-import { winningPayouts } from '../../../domain/winning-payouts';
 import { MatchRow, rowToMatch } from './house-match.mapper';
 
 export type Sql = (sql: string, params?: unknown[]) => Promise<unknown>;
@@ -31,17 +27,17 @@ export async function placeStakeIn(
     throw new HouseMatchNotFoundException(matchId);
   }
   const match = rowToMatch({ ...row, id: matchId });
-  match.placeStake(accountId, heroId, amount);
-
   const existing = await sql(
     'SELECT id FROM stakes WHERE account_id = ? AND house_match_id = ? LIMIT 1',
     [accountId, matchId],
   );
-  if (firstRow(existing)) {
-    throw new StakeRefusedException(
-      'An account places one stake on a house match',
-    );
-  }
+  const already = firstRow<{ id: number }>(existing);
+  match.placeStake(
+    accountId,
+    heroId,
+    amount,
+    already ? new Stake(already.id, accountId, matchId, heroId, amount) : null,
+  );
 
   await debitBalance(sql, accountId, amount);
 
@@ -56,19 +52,14 @@ export async function settleIn(
   sql: Sql,
   matchId: number,
 ): Promise<RewardsPaid | null> {
-  const updated = await sql(
-    'UPDATE house_matches SET phase = ? WHERE id = ? AND phase = ?',
-    [Phase.Settled, matchId, Phase.Revealed],
+  const locked = await sql(
+    'SELECT id, hero_info, turns, start_time, turn_number, phase, winner, loser FROM house_matches WHERE id = ? FOR UPDATE',
+    [matchId],
   );
-  if (affectedRows(updated) === 0) {
+  const row = firstRow<MatchRow>(locked);
+  if (!row) {
     return null;
   }
-
-  const matchRows = await sql('SELECT winner FROM house_matches WHERE id = ?', [
-    matchId,
-  ]);
-  const match = firstRow<{ winner: number }>(matchRows);
-  const winnerId = Number(match?.winner ?? 0);
   const stakeRows = await sql(
     'SELECT account_id, hero_id, amount FROM stakes WHERE house_match_id = ?',
     [matchId],
@@ -78,20 +69,30 @@ export async function settleIn(
     hero_id: number;
     amount: number;
   }>(stakeRows).map(
-    (row, index) =>
+    (stake, index) =>
       new Stake(
         index + 1,
-        Number(row.account_id),
+        Number(stake.account_id),
         matchId,
-        Number(row.hero_id),
-        Number(row.amount),
+        Number(stake.hero_id),
+        Number(stake.amount),
       ),
   );
-  const payouts = winningPayouts(stakes, winnerId);
-  for (const payout of payouts) {
+  const paid = rowToMatch({ ...row, id: matchId }).settle(stakes);
+  if (!paid) {
+    return null;
+  }
+  const updated = await sql(
+    'UPDATE house_matches SET phase = ? WHERE id = ? AND phase = ?',
+    [Phase.Settled, matchId, Phase.Revealed],
+  );
+  if (affectedRows(updated) === 0) {
+    return null;
+  }
+  for (const payout of paid.payouts) {
     await creditBalance(sql, payout.accountId, payout.payout);
   }
-  return new RewardsPaid(matchId, payouts);
+  return paid;
 }
 
 function firstRow<T>(raw: unknown): T | undefined {

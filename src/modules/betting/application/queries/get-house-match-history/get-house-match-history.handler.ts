@@ -1,9 +1,9 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
 import {
-  HOUSE_MATCH_REPOSITORY,
-  HouseMatchRepository,
-} from '../../../domain/repositories/house-match.repository';
+  HOUSE_MATCH_QUERY,
+  HouseMatchQuery,
+} from '../../../domain/house-match.query';
 import { GetHouseMatchHistoryQuery } from './get-house-match-history.query';
 
 @QueryHandler(GetHouseMatchHistoryQuery)
@@ -12,11 +12,11 @@ export class GetHouseMatchHistoryHandler
     IQueryHandler<GetHouseMatchHistoryQuery, Array<Record<string, unknown>>>
 {
   constructor(
-    @Inject(HOUSE_MATCH_REPOSITORY)
-    private readonly repo: HouseMatchRepository,
+    @Inject(HOUSE_MATCH_QUERY)
+    private readonly matches: HouseMatchQuery,
   ) {}
 
   async execute(): Promise<Array<Record<string, unknown>>> {
-    return this.repo.findStatistics();
+    return this.matches.findStatistics();
   }
 }
