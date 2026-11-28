@@ -5,7 +5,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { RoleEnum } from '../../../domain/enums/role.enum';
+import { Role } from '../../../domain/role';
 
 @Entity('accounts')
 export class AccountOrmEntity {
@@ -32,11 +32,11 @@ export class AccountOrmEntity {
 
   @Column({
     type: 'enum',
-    enum: RoleEnum,
-    default: RoleEnum.USER,
+    enum: Role,
+    default: Role.USER,
     nullable: true,
   })
-  role: RoleEnum;
+  role: Role;
 
   @Column({ default: false })
   confirmed: boolean;

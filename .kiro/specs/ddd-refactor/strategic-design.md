@@ -47,7 +47,7 @@ Gems are part of roster. A drop listens to `RewardsPaid`. It is not a rule of th
 
 ### Reference data
 
-`Hero` in the catalog is a name, base stats, and a trait name. No invariant, formula, or state transition attaches to that row. It is source data for Combat. House betting and roster read it and freeze a `Fighter` when a simulation starts. It is not a domain and it has no aggregate. Outside the catalog, do not call an owned hero or a fighter a `Hero`.
+`Hero` in the catalog is a name and base stats. The trait name is that hero name. No invariant, formula, or state transition attaches to that row. It is source data for Combat. House betting and roster read it and freeze a `Fighter` when a simulation starts. It is not a domain and it has no aggregate. Outside the catalog, do not call an owned hero or a fighter a `Hero`.
 
 `Fighter` and `CombatResult` are also data. Combat reads the first and writes the second. The rules sit in `Trait` and the turn loop, not in the stored log.
 
@@ -76,7 +76,7 @@ The public winner is hidden and the public turn log is empty while the match is 
 
 ## 4. Bounded contexts
 
-Each context has one language. Aggregates named here are consistency boundaries, not class designs.
+Each context has one language. An aggregate is a consistency boundary inside one context. The roots and the invariants they keep are in [tactical-design.md](./tactical-design.md). This section does not design the classes.
 
 ### Combat — core domain, upstream supplier
 
@@ -112,7 +112,7 @@ Outside: Elo, level, gems, email, JWT.
 
 ### Catalog — reference data, upstream
 
-Inside: `Hero` rows (id, name, base stats, trait name). The name `Hero` is valid only in this context.
+Inside: `Hero` rows (id, name, base stats). The trait name is that hero name. The name `Hero` is valid only in this context.
 
 Outside: combat rules, stakes, ownership. There is no aggregate and no domain rule.
 
@@ -133,7 +133,9 @@ Rules:
 
 Outside: the betting window and the `×2` payout.
 
-A gem drop is not a command the betting context dispatches. This context listens to `RewardsPaid` and decides whether to `drop`.
+A gem drop is not a command the betting context dispatches. This context listens to `RewardsPaid` and decides whether to `drop`. After the drop commits, it publishes `GemDropped`. A roll that adds nothing publishes nothing.
+
+Roster also publishes `OwnedHeroClaimed`, `PointsAllocated`, `OwnedHeroLeveled`, `ChallengeCompleted`, and `GemLevelUpFinished` after those facts commit. They stay inside this context. No other context handles them.
 
 ### Ledger — generic
 
@@ -157,6 +159,8 @@ Socket, email, Redis. They subscribe to the published language and emit. They do
 
 ## 5. Context map
 
+Every arrow points from the upstream context to the downstream context.
+
 ```mermaid
 flowchart LR
   catalog[HeroCatalog]
@@ -167,16 +171,17 @@ flowchart LR
   identity[Account]
   notify[Notification]
 
-  catalog -->|"OHS, published hero stats"| arena
-  catalog -->|"OHS, published hero stats"| roster
-  combat -->|"Supplier, OHS simulate"| arena
-  combat -->|"Supplier, OHS simulate"| roster
-  arena -->|"Customer of debit and credit"| ledger
-  roster -->|"Customer of debit and credit"| ledger
-  identity -->|"AccountId, and credit 100 on the first login of the day"| ledger
-  identity -->|"Published AccountId"| arena
-  identity -->|"Published AccountId"| roster
-  arena -->|"Published match events"| notify
+  catalog -->|"OHS, PublishedHero"| arena
+  catalog -->|"OHS, PublishedHero"| roster
+  combat -->|"simulate"| arena
+  combat -->|"simulate"| roster
+  ledger -->|"debit and credit"| arena
+  ledger -->|"debit and credit"| roster
+  ledger -->|"credit on the first login of the day"| identity
+  identity -->|"AccountId"| ledger
+  identity -->|"AccountId"| arena
+  identity -->|"AccountId"| roster
+  arena -->|"BettingOpened, FightRevealed, RewardsPaid"| notify
   arena -->|"RewardsPaid"| roster
 ```
 
@@ -186,9 +191,9 @@ flowchart LR
 
 **Combat is the upstream supplier** of house betting and of challenge. The relationship is Customer-Supplier. The published service is `simulate(Fighter, Fighter) → CombatResult`. Callers pass fighters in and conform to the result. A trait change is an upstream change. Both customers adapt. Neither customer edits the fight rules. Combat does not depend on Nest, TypeORM, or Bull.
 
-**House betting and roster are customers of the ledger.** The ledger is the supplier and the upstream of the money truth. It offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call those two operations on their own connection, so the money and the stake row commit together. Each customer translates `InsufficientFunds` into its own words: stake rejected or level-up rejected. That translation is a thin port. It is the same relationship for both customers. `placeStake` does not import an account exception.
+**The ledger is the upstream of the money.** House betting, roster, and the login grant are the customers. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the stake row commit together. Level-up and the login grant call the port, because they do not share that transaction. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
 
-**Account publishes `AccountId`.** Other contexts conform to that identifier. None of them receives a `User` aggregate. This is not an event stream. The daily login grant is the one call from login into the ledger: create a zero balance when missing, then `credit(100)` if today's grant has not been taken.
+**Account publishes `AccountId`.** It is a number defined in the account context. The ledger port uses that type. Other contexts store the number and do not receive an `Account`. This is not an event stream. The daily login grant is the one call from login into the ledger: create a zero balance when missing, then `credit(100)` if today's grant has not been taken.
 
 **House betting publishes events. Notification conforms.** `BettingOpened` carries no winner and no turn log. `FightRevealed` carries both, because the window is already closed. Notification does not own the clock.
 
@@ -205,9 +210,8 @@ Events that leave house betting:
 | `BettingOpened` | The window has just opened | `matchId`, two public fighters, `openedAt`. No winner. No log |
 | `FightRevealed` | The window has closed and the fight is public. Two minutes after open | `matchId`, `winnerId`, the turn log, phase |
 | `RewardsPaid` | Credits and the settled mark have committed in one transaction | `matchId`, list of `{ accountId, stakeAmount, payout }` |
-| `StakePlaced` | The stake row has committed | `matchId`, `accountId`, catalog hero id, `amount`. Audit only |
 
-`RewardsPaid` is not published and then hoped to credit. Synchronous ledger calls are not events. Placing a stake and leveling up need the debit result immediately.
+`StakePlaced` is published inside house betting when the stake row commits. No other context handles it. `RewardsPaid` is not published and then hoped to credit. Synchronous ledger calls are not events. Placing a stake and leveling up need the debit result immediately.
 
 ### Forbidden dependencies
 
@@ -221,7 +225,8 @@ Events that leave house betting:
 
 The modules follow this map.
 
-- Ledger `debit` and `credit` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger, including when a stake transaction calls it.
+- Ledger `debit` and `credit` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger. A stake transaction calls `debitBalance` and `creditBalance` on its own connection. Level-up and the login grant call the port. A failed debit throws `InsufficientBalanceException`.
+- `AccountId` is the number defined by Account. The ledger port uses that type. Other contexts store the number.
 - `HouseMatch` and `Challenge` stay separate. Challenge uses `elo-matches`.
 - A house match keeps the stored result and a public view. `open` writes the stored winner.
 - One stake per account is a unique `(account_id, house_match_id)`, checked in the same transaction as the debit.

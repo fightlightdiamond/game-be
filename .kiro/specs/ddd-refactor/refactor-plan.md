@@ -42,7 +42,7 @@ Rename the match the account stakes on, and make the clock and the money one tra
 - `reveal` at 2:00 publishes the winner and the log. It does not simulate again.
 - `settle` at 5:00 credits `amount × 2` for each winning stake and marks `Settled` in the same transaction. A second settle pays nothing. `RewardsPaid` is published after that commit. This step does not drop a gem.
 - The next match starts when this one settles. `open` enqueues reveal at 2 minutes and settle at 5 minutes. The delays are 2 minutes and 5 minutes, not 60 seconds and 180 seconds.
-- Events are `BettingOpened`, `FightRevealed`, `RewardsPaid`, and `StakePlaced`. Delete `FightingStarted` and `MatchEnded` as the domain events.
+- Events are `BettingOpened`, `FightRevealed`, `RewardsPaid`, and `StakePlaced`. The first three leave the context. `StakePlaced` stays inside house betting. Delete `FightingStarted` and `MatchEnded` as the domain events.
 
 Done when a stake during `Revealed` is refused, a saved open match still has its winner in the database, and replaying `settle` does not credit twice.
 

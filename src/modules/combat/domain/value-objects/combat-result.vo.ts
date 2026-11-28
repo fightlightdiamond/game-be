@@ -1,4 +1,4 @@
-import { TurnLog } from './turn-log.vo';
+import { Turn } from './turn';
 
 /**
  * Immutable result of a CombatEngine simulation.
@@ -8,7 +8,7 @@ export class CombatResult {
   constructor(
     public readonly winnerId: number,
     public readonly loserId: number,
-    public readonly turns: TurnLog[],
+    public readonly turns: Turn[],
     public readonly turnNumber: number,
   ) {}
 }

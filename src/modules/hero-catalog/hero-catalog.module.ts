@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { HERO_READ } from './application/hero-read';
 import { HERO_REPOSITORY } from './domain/repositories/hero.repository.interface';
 import { HeroOrmEntity } from './infrastructure/persistence/typeorm/hero.orm-entity';
 import { TypeOrmHeroRepository } from './infrastructure/persistence/typeorm/hero.repository';
@@ -23,6 +24,10 @@ import { HeroController } from './presentation/http/hero.controller';
     {
       provide: HERO_REPOSITORY,
       useClass: TypeOrmHeroRepository,
+    },
+    {
+      provide: HERO_READ,
+      useExisting: TypeOrmHeroRepository,
     },
   ],
   exports: [CqrsModule, TypeOrmModule],

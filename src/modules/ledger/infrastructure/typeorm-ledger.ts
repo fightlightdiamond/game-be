@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { AccountId } from '../../identity/domain/account-id';
 import { Ledger } from '../domain/ledger';
 import {
   InsufficientBalanceException,
@@ -26,7 +27,7 @@ export function affectedRows(raw: unknown): number {
 /** Debit on the caller's connection so a stake and the money commit together. */
 export async function debitBalance(
   sql: BalanceSql,
-  accountId: number,
+  accountId: AccountId,
   amount: number,
 ): Promise<void> {
   const raw = await sql(DEBIT_BALANCE_SQL, [amount, accountId, amount]);
@@ -38,7 +39,7 @@ export async function debitBalance(
 /** Credit on the caller's connection so settlement and the money commit together. */
 export async function creditBalance(
   sql: BalanceSql,
-  accountId: number,
+  accountId: AccountId,
   amount: number,
 ): Promise<void> {
   const raw = await sql(CREDIT_BALANCE_SQL, [amount, accountId]);
@@ -51,7 +52,7 @@ export async function creditBalance(
 export class TypeOrmLedger implements Ledger {
   constructor(private readonly dataSource: DataSource) {}
 
-  async debit(accountId: number, amount: number): Promise<void> {
+  async debit(accountId: AccountId, amount: number): Promise<void> {
     await debitBalance(
       (statement, params) => this.dataSource.query(statement, params),
       accountId,
@@ -59,7 +60,7 @@ export class TypeOrmLedger implements Ledger {
     );
   }
 
-  async credit(accountId: number, amount: number): Promise<void> {
+  async credit(accountId: AccountId, amount: number): Promise<void> {
     await creditBalance(
       (statement, params) => this.dataSource.query(statement, params),
       accountId,

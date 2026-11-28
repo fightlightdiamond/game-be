@@ -1,9 +1,15 @@
-import { CommandHandler, ICommandHandler, QueryBus } from '@nestjs/cqrs';
+import {
+  CommandHandler,
+  EventBus,
+  ICommandHandler,
+  QueryBus,
+} from '@nestjs/cqrs';
 import { HttpException, HttpStatus, Inject } from '@nestjs/common';
 import { PublishedHero } from '../../../../hero-catalog/application/published-hero';
 import { GetPublishedHeroQuery } from '../../../../hero-catalog/application/queries/get-published-hero/get-published-hero.query';
 import { CombatEngine } from '../../../../combat/domain/combat-engine';
 import { Challenge } from '../../../domain/challenge';
+import { ChallengeCompleted } from '../../../domain/events/challenge-completed.event';
 import { nextElo } from '../../../domain/elo';
 import {
   CHALLENGE_REPOSITORY,
@@ -25,9 +31,11 @@ export class ChallengeHandler implements ICommandHandler<ChallengeCommand> {
     private readonly challenges: ChallengeRepository,
     private readonly combatEngine: CombatEngine,
     private readonly queryBus: QueryBus,
+    @Inject(EventBus)
+    private readonly eventBus: EventBus,
   ) {}
 
-  async execute(command: ChallengeCommand): Promise<Challenge> {
+  async execute(command: ChallengeCommand) {
     const home = await this.ownedHeroes.findByAccountId(command.accountId);
     if (!home) {
       throw new HttpException(
@@ -58,33 +66,39 @@ export class ChallengeHandler implements ICommandHandler<ChallengeCommand> {
     await this.ownedHeroes.save(home);
     await this.ownedHeroes.save(away);
 
-    const heroInfo = [
-      { id: home.id, heroId: home.heroId },
-      { id: away.id, heroId: away.heroId },
-    ];
-
-    const plainTurns = result.turns.map((t) => ({
-      turnNumber: t.turnNumber,
-      attackerId: t.attackerId,
-      defenderId: t.defenderId,
-      damage: t.damage,
-      skillDamage: t.skillDamage,
-      attackerHpAfter: t.attackerHpAfter,
-      defenderHpAfter: t.defenderHpAfter,
-      isCrit: t.isCrit,
-      isActiveSkill: t.isActiveSkill,
-    }));
-
-    const challenge = Challenge.create(
-      heroInfo,
-      plainTurns,
-      result.turnNumber,
-      result.winnerId,
-      result.loserId,
-      command.accountId,
+    const saved = await this.challenges.save(
+      Challenge.create(
+        [
+          { ownedHeroId: home.id, catalogHeroId: home.heroId },
+          { ownedHeroId: away.id, catalogHeroId: away.heroId },
+        ],
+        result.turns,
+        result.turnNumber,
+        result.winnerId,
+        result.loserId,
+      ),
     );
-
-    return this.challenges.save(challenge);
+    this.eventBus.publish(
+      new ChallengeCompleted(
+        saved.id,
+        command.accountId,
+        home.id,
+        away.id,
+        result.winnerId,
+        result.loserId,
+        home.elo,
+        away.elo,
+      ),
+    );
+    return {
+      id: saved.id,
+      participants: saved.participants,
+      turns: saved.turns,
+      turnNumber: saved.turnNumber,
+      winner: saved.winner,
+      loser: saved.loser,
+      accountId: command.accountId,
+    };
   }
 
   private async catalogHero(heroId: number): Promise<PublishedHero> {

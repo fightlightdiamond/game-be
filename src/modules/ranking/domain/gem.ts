@@ -9,6 +9,16 @@ export const GEM_TYPES = [
 
 export type GemType = typeof GEM_TYPES[number];
 
+/** One stored stack: one account, one type, and one level. */
+export class Gem {
+  constructor(
+    readonly accountId: number,
+    readonly type: GemType,
+    readonly level: number,
+    readonly available: number,
+  ) {}
+}
+
 export function droppedType(roll: number, typeIndex: number): GemType | null {
   if (roll > 5) {
     return null;

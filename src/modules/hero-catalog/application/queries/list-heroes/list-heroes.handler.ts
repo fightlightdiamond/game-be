@@ -1,22 +1,18 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
-import { Hero } from '../../../domain/hero';
-import {
-  HERO_REPOSITORY,
-  IHeroRepository,
-} from '../../../domain/repositories/hero.repository.interface';
+import { HERO_READ, HeroRead, HeroReadStore } from '../../hero-read';
 import { ListHeroesQuery } from './list-heroes.query';
 
 @QueryHandler(ListHeroesQuery)
 export class ListHeroesHandler
-  implements IQueryHandler<ListHeroesQuery, Hero[]>
+  implements IQueryHandler<ListHeroesQuery, HeroRead[]>
 {
   constructor(
-    @Inject(HERO_REPOSITORY)
-    private readonly heroRepository: IHeroRepository,
+    @Inject(HERO_READ)
+    private readonly heroes: HeroReadStore,
   ) {}
 
-  async execute(): Promise<Hero[]> {
-    return this.heroRepository.listAll();
+  async execute(): Promise<HeroRead[]> {
+    return this.heroes.listReads();
   }
 }

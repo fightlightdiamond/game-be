@@ -4,6 +4,10 @@ import {
   CHALLENGE_REPOSITORY,
   ChallengeRepository,
 } from '../../../domain/repositories/challenge.repository';
+import {
+  OWNED_HERO_REPOSITORY,
+  OwnedHeroRepository,
+} from '../../../domain/repositories/owned-hero.repository';
 import { GetChallengeHistoryQuery } from './get-challenge-history.query';
 
 @QueryHandler(GetChallengeHistoryQuery)
@@ -13,9 +17,15 @@ export class GetChallengeHistoryHandler
   constructor(
     @Inject(CHALLENGE_REPOSITORY)
     private readonly challenges: ChallengeRepository,
+    @Inject(OWNED_HERO_REPOSITORY)
+    private readonly ownedHeroes: OwnedHeroRepository,
   ) {}
 
   async execute(query: GetChallengeHistoryQuery) {
-    return this.challenges.findByAccountId(query.accountId);
+    const owned = await this.ownedHeroes.findByAccountId(query.accountId);
+    if (!owned) {
+      return [];
+    }
+    return this.challenges.findByOwnedHeroId(owned.id);
   }
 }

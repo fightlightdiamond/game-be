@@ -1,5 +1,6 @@
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
+import { GemLevelUpFinished } from '../../../domain/events/gem-level-up-finished.event';
 import {
   GEM_REPOSITORY,
   GemRepository,
@@ -14,15 +15,27 @@ export class LevelUpGemHandler implements ICommandHandler<LevelUpGemCommand> {
     private readonly gems: GemRepository,
     @Inject(ROLL)
     private readonly roll: Roll,
+    @Inject(EventBus)
+    private readonly eventBus: EventBus,
   ) {}
 
   async execute(command: LevelUpGemCommand): Promise<{ gained: boolean }> {
-    return this.gems.levelUp(
+    const result = await this.gems.levelUp(
       command.accountId,
       command.type,
       command.level,
       command.spent,
       this.roll.between(1, 100),
     );
+    this.eventBus.publish(
+      new GemLevelUpFinished(
+        command.accountId,
+        command.type,
+        command.level,
+        command.spent,
+        result.gained,
+      ),
+    );
+    return result;
   }
 }

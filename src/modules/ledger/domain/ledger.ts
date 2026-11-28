@@ -1,6 +1,6 @@
-export const LEDGER = Symbol('LEDGER');
+import type { AccountId } from '../../identity/domain/account-id';
 
-export type AccountId = number;
+export const LEDGER = Symbol('LEDGER');
 
 /** Money of one account. Callers pass the amount. This port does not know why. */
 export interface Ledger {

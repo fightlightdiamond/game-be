@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { HeroRead, HeroReadStore } from '../../../application/hero-read';
 import { IHeroRepository } from '../../../domain/repositories/hero.repository.interface';
 import { Hero } from '../../../domain/hero';
 import { HeroStats } from '../../../domain/value-objects/hero-stats.vo';
 import { HeroOrmEntity } from './hero.orm-entity';
 
+const PAIRABLE_STATUS = 1;
+
 @Injectable()
-export class TypeOrmHeroRepository implements IHeroRepository {
+export class TypeOrmHeroRepository implements IHeroRepository, HeroReadStore {
   constructor(
     @InjectRepository(HeroOrmEntity)
     private readonly orm: Repository<HeroOrmEntity>,
@@ -27,7 +30,7 @@ export class TypeOrmHeroRepository implements IHeroRepository {
     // Use RAND() ordering to match the existing getPairHeroes() logic
     const rows = await this.orm
       .createQueryBuilder('hero')
-      .where('hero.status = :status', { status: 1 })
+      .where('hero.status = :status', { status: PAIRABLE_STATUS })
       .orderBy('RAND()')
       .limit(2)
       .getMany();
@@ -43,8 +46,41 @@ export class TypeOrmHeroRepository implements IHeroRepository {
     return rows.map((row) => this.toDomain(row));
   }
 
+  async findReadById(id: number): Promise<HeroRead | null> {
+    const row = await this.orm.findOne({ where: { id } });
+    return row ? this.toRead(row) : null;
+  }
+
+  async listReads(): Promise<HeroRead[]> {
+    const rows = await this.orm.find();
+    return rows.map((row) => this.toRead(row));
+  }
+
   private toDomain(row: HeroOrmEntity): Hero {
-    const stats = new HeroStats(
+    return new Hero(
+      row.id,
+      row.name,
+      row.element,
+      row.position,
+      this.statsOf(row),
+    );
+  }
+
+  private toRead(row: HeroOrmEntity): HeroRead {
+    return {
+      id: row.id,
+      name: row.name,
+      element: row.element,
+      position: row.position,
+      story: row.story,
+      guide: row.guide,
+      skill: row.skill,
+      stats: this.statsOf(row),
+    };
+  }
+
+  private statsOf(row: HeroOrmEntity): HeroStats {
+    return new HeroStats(
       row.hp,
       row.atk,
       row.def,
@@ -58,16 +94,6 @@ export class TypeOrmHeroRepository implements IHeroRepository {
       row.cc,
       row.effect_resistance,
       row.intrinsic_status,
-    );
-    return new Hero(
-      row.id,
-      row.name,
-      row.element,
-      row.position,
-      row.story,
-      row.guide,
-      row.skill,
-      stats,
     );
   }
 }

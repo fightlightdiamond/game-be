@@ -1,10 +1,11 @@
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { HttpException, HttpStatus, Inject } from '@nestjs/common';
 import {
   OWNED_HERO_REPOSITORY,
   OwnedHeroRepository,
 } from '../../../domain/repositories/owned-hero.repository';
 import { LEDGER, Ledger } from '../../../../ledger/domain/ledger';
+import { OwnedHeroLeveled } from '../../../domain/events/owned-hero-leveled.event';
 import { OwnedHero } from '../../../domain/owned-hero';
 import { LevelUpOwnedHeroCommand } from './level-up-owned-hero.command';
 
@@ -17,6 +18,8 @@ export class LevelUpOwnedHeroHandler
     private readonly ownedHeroes: OwnedHeroRepository,
     @Inject(LEDGER)
     private readonly ledger: Ledger,
+    @Inject(EventBus)
+    private readonly eventBus: EventBus,
   ) {}
 
   async execute(command: LevelUpOwnedHeroCommand): Promise<OwnedHero> {
@@ -29,6 +32,10 @@ export class LevelUpOwnedHeroHandler
 
     await this.ledger.debit(command.accountId, cost);
     hero.levelUp();
-    return this.ownedHeroes.save(hero);
+    const saved = await this.ownedHeroes.save(hero);
+    this.eventBus.publish(
+      new OwnedHeroLeveled(command.accountId, saved.id, saved.level, cost),
+    );
+    return saved;
   }
 }

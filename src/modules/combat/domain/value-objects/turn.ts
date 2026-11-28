@@ -1,8 +1,9 @@
 /**
  * Immutable record of a single combat turn.
  * No NestJS decorators — pure TypeScript.
+ * Stored logs keep the keys skillDamage and isActiveSkill.
  */
-export class TurnLog {
+export class Turn {
   constructor(
     public readonly turnNumber: number,
     public readonly attackerId: number,

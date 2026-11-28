@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Challenge } from '../../../domain/challenge';
+import { Turn } from '../../../../combat/domain/value-objects/turn';
+import { Challenge, ChallengeParticipant } from '../../../domain/challenge';
 import { ChallengeRepository } from '../../../domain/repositories/challenge.repository';
 import { ChallengeOrmEntity } from './challenge.orm-entity';
 
@@ -18,12 +19,13 @@ export class TypeOrmChallengeRepository implements ChallengeRepository {
     return this.toDomain(saved);
   }
 
-  async findByAccountId(accountId: number): Promise<Challenge[]> {
+  async findByOwnedHeroId(ownedHeroId: number): Promise<Challenge[]> {
     const rows = await this.orm
       .createQueryBuilder('challenge')
-      .where('challenge.winner = :accountId OR challenge.loser = :accountId', {
-        accountId,
-      })
+      .where(
+        'challenge.winner = :ownedHeroId OR challenge.loser = :ownedHeroId',
+        { ownedHeroId },
+      )
       .getMany();
     return rows.map((row) => this.toDomain(row));
   }
@@ -31,14 +33,11 @@ export class TypeOrmChallengeRepository implements ChallengeRepository {
   private toDomain(row: ChallengeOrmEntity): Challenge {
     return new Challenge(
       row.id,
-      row.hero_info ? JSON.parse(row.hero_info) : [],
-      row.turns ? JSON.parse(row.turns) : [],
-      row.start_time ?? '',
+      participantsOf(row.hero_info),
+      turnsOf(row.turns),
       row.turn_number,
-      row.status,
       row.winner,
       row.loser,
-      0,
     );
   }
 
@@ -47,14 +46,57 @@ export class TypeOrmChallengeRepository implements ChallengeRepository {
     if (challenge.id) {
       row.id = challenge.id;
     }
-    row.hero_info = JSON.stringify(challenge.heroInfo);
+    row.hero_info = JSON.stringify(challenge.participants);
     row.turns = JSON.stringify(challenge.turns);
-    row.start_time = challenge.startTime;
+    row.start_time = Date.now().toString();
     row.turn_number = challenge.turnNumber;
-    row.status = challenge.status;
+    row.status = 3;
     row.winner = challenge.winner;
     row.loser = challenge.loser;
     row.type = 0;
     return row;
   }
+}
+
+function participantsOf(
+  raw: string | null,
+): [ChallengeParticipant, ChallengeParticipant] {
+  const parsed = parseJson(raw);
+  const rows = Array.isArray(parsed) ? parsed : [];
+  const pair = [0, 1].map((index) => {
+    const row = (rows[index] ?? {}) as Record<string, unknown>;
+    return {
+      ownedHeroId: Number(row.ownedHeroId ?? row.id ?? 0),
+      catalogHeroId: Number(row.catalogHeroId ?? row.heroId ?? 0),
+    };
+  });
+  return [pair[0], pair[1]];
+}
+
+function turnsOf(raw: string | null): Turn[] {
+  const parsed = parseJson(raw);
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+  return parsed.map((item) => {
+    const row = item as Record<string, unknown>;
+    return new Turn(
+      Number(row.turnNumber),
+      Number(row.attackerId),
+      Number(row.defenderId),
+      Number(row.damage),
+      Number(row.skillDamage),
+      Number(row.attackerHpAfter),
+      Number(row.defenderHpAfter),
+      Boolean(row.isCrit),
+      Boolean(row.isActiveSkill),
+    );
+  });
+}
+
+function parseJson(raw: string | null): unknown {
+  if (!raw) {
+    return [];
+  }
+  return JSON.parse(raw);
 }

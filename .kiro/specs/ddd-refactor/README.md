@@ -8,6 +8,7 @@ Read the current model in this order.
 | [strategic-design.md](./strategic-design.md) | The slices, the contexts, and how they relate |
 | [concepts.md](./concepts.md) | Whether a named thing is a concept, data, or a rule, and the sentence of that rule |
 | [ubiquitous-language.md](./ubiquitous-language.md) | The word that is spoken and used as a class or method name |
+| [tactical-design.md](./tactical-design.md) | Domain events, invariants, and whether a named thing is an entity or a value object |
 | [refactor-plan.md](./refactor-plan.md) | The order of code changes that bring `src/modules` onto this model |
 
-When two files disagree, use the file that owns that decision. A spelling disagreement is settled by the ubiquitous language. A kind disagreement is settled by concepts. A game disagreement is settled by the strategic design. A definition of "domain" or "rule" is settled by the domain theory.
+When two files disagree, use the file that owns that decision. A spelling disagreement is settled by the ubiquitous language. A kind disagreement is settled by concepts. A game disagreement is settled by the strategic design. A definition of "domain" or "rule" is settled by the domain theory. A disagreement about the payload of a domain event, about who may handle it, about which rule is an invariant and which transaction keeps it, or about whether a named thing is an entity or a value object, is settled by the tactical design.

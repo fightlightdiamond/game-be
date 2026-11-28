@@ -52,7 +52,7 @@ Reference data. Not a domain. Publishes stats. The caller freezes a `Fighter`.
 
 | Name | Kind | Definition | Rules | Do not say |
 |---|---|---|---|---|
-| `Hero` | Reference data | A designed hero: name, base stats, trait name. This word means only this, and only inside the catalog | None | `HeroTemplate`, and do not use `Hero` for an owned hero or a fighter |
+| `Hero` | Reference data | A designed hero: name, base stats. The trait name is that hero name | None | `HeroTemplate`, and do not use `Hero` for an owned hero or a fighter |
 | `PublishedHero` | Reference data | The stats that leave the catalog: id, name, element, position, and the numbers a caller freezes or copies on `claim` | None | The catalog `Hero` class outside this context |
 
 ## House betting
@@ -61,7 +61,7 @@ Supporting domain. Owns the clock.
 
 | Name | Kind | Definition | Rules | Do not say |
 |---|---|---|---|---|
-| `HouseMatch` | Concept | The one public fight accounts can stake on | One in play at a time. The two fighters are two distinct catalog heroes, chosen at random. Phases are `Open → Revealed → Settled`, and only forward. Created already `Open`. There is no `Scheduled` phase. The simulation already exists while the public view hides the winner and the log | `BettingMatch`, `Match`, `BetStatus`, `FIGHTING` |
+| `HouseMatch` | Concept | The one public fight accounts can stake on | One in play at a time. The two fighters are two distinct catalog heroes with `status` 1, chosen at random. Phases are `Open → Revealed → Settled`, and only forward. Created already `Open`. There is no `Scheduled` phase. The simulation already exists while the public view hides the winner and the log | `BettingMatch`, `Match`, `BetStatus`, `FIGHTING` |
 | `Stake` | Concept | One account, one `HouseMatch`, one of the two catalog heroes in that match, one positive amount | One stake per account per match. Accepted only while `Open`. Payout is `amount × 2` and only when that catalog hero is the winner | `Bet`. The amount is not `balance` |
 | `open` | Verb | Start the life of a `HouseMatch` at 0:00. Stakes are accepted. The result is hidden | | `openBetting` |
 | `reveal` | Verb | At 2:00, close the window and publish the winner and the turn log | Does not simulate again | `closeBetting`, `FIGHTING` |
@@ -74,7 +74,7 @@ Events this context publishes:
 | `BettingOpened` | 0:00 | `matchId`, the two public fighters, `openedAt`. No winner. No log |
 | `FightRevealed` | 2:00 | `matchId`, `winnerId`, the turn log, phase |
 | `RewardsPaid` | 5:00, after credits commit | `matchId`, list of `{ accountId, stakeAmount, payout }` |
-| `StakePlaced` | A stake has committed | `matchId`, `accountId`, catalog hero id, `amount`. Audit only |
+| `StakePlaced` | A stake has committed. This event stays inside house betting | `matchId`, `accountId`, catalog hero id, `amount`. Audit only |
 
 ## Roster
 
@@ -90,6 +90,17 @@ Supporting domain. Customer of Combat for a challenge. Listens to `RewardsPaid`.
 | `levelUpGem` | Verb | Spend stored gems of one type and level for a chance at one gem of the next level | Chance, as a percent, is `(spent / 10) × 100`. A roll from 1 to 100 succeeds when it is at most that chance. The spent gems are removed whether or not it succeeds | |
 | `allocatePoints` | Verb | Set the point split on an `OwnedHero` | Rejected when the sum exceeds level. Then attack is `1000 × (1 + 0.01 × atk points)`, defense is `round(200 × (1 + 0.023 × def points))`, health is `10000 × (1 + 0.0138 × hp points)`, speed is `200 × (1 + 0.01 × spd points)`, and crit rate is `20 + round(0.25 × crit rate points)` | |
 | `levelUp` | Verb | Pay the fee, then increase level by 1 | The fee is `2^(currentLevel + 1)` | The legacy write that persists `currentLevel + 2` |
+
+Events this context publishes after the fact has committed. A refused claim, a failed debit, and a missed gem roll publish nothing.
+
+| Event | When | Payload |
+|---|---|---|
+| `OwnedHeroClaimed` | `claim` has stored the owned hero | `accountId`, `ownedHeroId`, catalog hero id. Level 0. Elo 1600 |
+| `PointsAllocated` | The point split is stored | `accountId`, `ownedHeroId`, `atk`, `def`, `hp`, `spd`, `critRate` |
+| `OwnedHeroLeveled` | The fee was debited and the level is one higher | `accountId`, `ownedHeroId`, the new level, the fee |
+| `ChallengeCompleted` | Both Elo numbers are stored | `challengeId`, `accountId`, both owned-hero ids, `winnerId`, `loserId`, `homeElo`, `awayElo` |
+| `GemDropped` | A level-1 gem was added | `accountId`, gem type, level 1 |
+| `GemLevelUpFinished` | The spent gems are removed | `accountId`, type, level, `spent`, `gained` |
 
 ## Ledger
 

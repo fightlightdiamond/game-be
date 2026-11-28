@@ -1,9 +1,10 @@
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { HttpException, HttpStatus, Inject } from '@nestjs/common';
 import {
   OWNED_HERO_REPOSITORY,
   OwnedHeroRepository,
 } from '../../../domain/repositories/owned-hero.repository';
+import { PointsAllocated } from '../../../domain/events/points-allocated.event';
 import { OwnedHero } from '../../../domain/owned-hero';
 import { AllocatePointsCommand } from './allocate-points.command';
 
@@ -14,6 +15,8 @@ export class AllocatePointsHandler
   constructor(
     @Inject(OWNED_HERO_REPOSITORY)
     private readonly ownedHeroes: OwnedHeroRepository,
+    @Inject(EventBus)
+    private readonly eventBus: EventBus,
   ) {}
 
   async execute(command: AllocatePointsCommand): Promise<OwnedHero> {
@@ -34,6 +37,18 @@ export class AllocatePointsHandler
       command.critRatePoint,
     );
 
-    return this.ownedHeroes.save(hero);
+    const saved = await this.ownedHeroes.save(hero);
+    this.eventBus.publish(
+      new PointsAllocated(
+        saved.accountId,
+        saved.id,
+        saved.atkPoint,
+        saved.defPoint,
+        saved.hpPoint,
+        saved.spdPoint,
+        saved.critRatePoint,
+      ),
+    );
+    return saved;
   }
 }

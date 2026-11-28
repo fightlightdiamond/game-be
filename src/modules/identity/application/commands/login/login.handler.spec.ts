@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Account } from '../../../domain/account';
 import { Clock } from '../../../domain/clock';
-import { RoleEnum } from '../../../domain/enums/role.enum';
+import { Role } from '../../../domain/role';
 import { GrantedDay } from '../../../domain/granted-day';
 import { Ledger } from '../../../../ledger/domain/ledger';
 import { AccountRepository } from '../../../domain/repositories/account.repository';
@@ -14,7 +14,7 @@ import { LoginHandler } from './login.handler';
 const day = new Date('2026-11-28T04:00:00.000Z');
 
 function account(): Account {
-  return new Account(4, 'a@b.c', 'hash', RoleEnum.USER, true, null);
+  return new Account(4, 'a@b.c', 'hash', Role.USER, true, null);
 }
 
 class Days implements GrantedDay {

@@ -1,5 +1,5 @@
 import { CombatResult } from './value-objects/combat-result.vo';
-import { TurnLog } from './value-objects/turn-log.vo';
+import { Turn } from './value-objects/turn';
 import { Fighter } from './fighter';
 import { RandomSource } from './random-source';
 import { TraitRegistry, TraitResult } from './traits';
@@ -17,7 +17,7 @@ export class CombatEngine {
   simulate(home: Fighter, away: Fighter): CombatResult {
     let currentHome = home;
     let currentAway = away;
-    const turns: TurnLog[] = [];
+    const turns: Turn[] = [];
     let turnNumber = 1;
 
     while (
@@ -52,7 +52,7 @@ export class CombatEngine {
     first: Fighter,
     second: Fighter,
     turnNumber: number,
-  ): { first: Fighter; second: Fighter; logs: TurnLog[] } {
+  ): { first: Fighter; second: Fighter; logs: Turn[] } {
     const opening = this.blow(first, second, turnNumber);
     const logs = [opening.log];
     if (opening.attacker.currentHp <= 0 || opening.defender.currentHp <= 0) {
@@ -72,7 +72,7 @@ export class CombatEngine {
     attacker: Fighter,
     defender: Fighter,
     turnNumber: number,
-  ): { attacker: Fighter; defender: Fighter; log: TurnLog } {
+  ): { attacker: Fighter; defender: Fighter; log: Turn } {
     const trait = this.applyTrait(attacker, defender, turnNumber);
     let nextAttacker = trait.attacker;
     let nextDefender = trait.defender;
@@ -115,7 +115,7 @@ export class CombatEngine {
     return {
       attacker: nextAttacker,
       defender: nextDefender,
-      log: new TurnLog(
+      log: new Turn(
         turnNumber,
         nextAttacker.id,
         nextDefender.id,

@@ -55,7 +55,7 @@ These sentences are the language in use. A class model that cannot be read back 
 
 | Word | Kind | Say this | Do not say |
 |---|---|---|---|
-| `Hero` | Noun | A designed hero: name, base stats, trait name. Only this meaning, and only in the catalog | `HeroTemplate`. Do not call an owned hero or a fighter a `Hero` |
+| `Hero` | Noun | A designed hero: name, base stats. The trait name is that hero name. Only this meaning, and only in the catalog | `HeroTemplate`. Do not call an owned hero or a fighter a `Hero` |
 | `PublishedHero` | Noun | The stats the catalog publishes to house betting and roster. Callers freeze a `Fighter` from it, or copy them on `claim` | The catalog `Hero` class outside the catalog |
 
 ## House betting
@@ -86,7 +86,7 @@ An event is a fact in the past tense. Notification may emit it. Notification doe
 | `BettingOpened` | The window has just opened. Payload: match id, the two public fighters, when it opened. No winner. No log |
 | `FightRevealed` | The window has closed and the fight is public. Payload: match id, winner id, the turn log, phase |
 | `RewardsPaid` | Credits and the settled mark have committed. Payload: match id, and for each winning stake the account id, the stake amount, and the payout |
-| `StakePlaced` | A stake has committed. Payload: match id, account id, catalog hero id, amount. Audit only |
+| `StakePlaced` | A stake has committed. Payload: match id, account id, catalog hero id, amount. Audit only. It stays inside house betting |
 
 ## Roster
 
@@ -101,6 +101,19 @@ An event is a fact in the past tense. Notification may emit it. Notification doe
 | `Gem` | Noun | A stone of type `HP`, `ATK`, `DEF`, `CRIT_RATE`, `CRIT_DMG`, or `SPD`, with a level and a count in storage | A modifier of a fighter's stats |
 | `drop` | Verb | After a winning stake is credited, a roll from 1 to 100 adds a level-1 gem when the roll is at most 5 | `grantGem`. Do not call this `settle` |
 | `levelUpGem` | Verb | Spend stored gems of one type and level for a chance at the next level | `attach` |
+
+### Events
+
+These facts stay inside roster. Notification does not emit them.
+
+| Word | Say this |
+|---|---|
+| `OwnedHeroClaimed` | The account has its one owned hero. Level 0. Elo 1600 |
+| `PointsAllocated` | The five point values are stored |
+| `OwnedHeroLeveled` | The fee was paid and the level is one higher |
+| `ChallengeCompleted` | Both Elo numbers are stored after the challenge |
+| `GemDropped` | A level-1 gem was added. A missed roll does not use this word |
+| `GemLevelUpFinished` | The spent gems are gone. `gained` says whether the next level was added |
 
 ## Ledger
 
@@ -125,7 +138,7 @@ Do not say that the ledger "knows the daily bonus", and do not say that registra
 | Word | Kind | Say this | Do not say |
 |---|---|---|---|
 | `Account` | Noun | Email, password, role, confirmation, address | `User` for this identity. `User` for the balance |
-| `AccountId` | Noun | The identifier other contexts store. Not an event | A `User` aggregate passed across a context |
+| `AccountId` | Noun | The number defined by Account. Other contexts store it. The ledger port uses this type | A `User` aggregate passed across a context. A type defined by the ledger |
 | Notification | Noun | Emits `BettingOpened`, `FightRevealed`, and `RewardsPaid` | The owner of the match clock |
 
 ## Words that already mean two things
