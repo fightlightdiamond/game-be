@@ -63,10 +63,9 @@ export class ChallengeHandler implements ICommandHandler<ChallengeCommand> {
     home.setElo(nextElo(home.elo, away.elo, homeOutcome));
     away.setElo(nextElo(away.elo, home.elo, awayOutcome));
 
-    await this.ownedHeroes.save(home);
-    await this.ownedHeroes.save(away);
-
-    const saved = await this.challenges.save(
+    const saved = await this.challenges.record(
+      home,
+      away,
       Challenge.create(
         [
           { ownedHeroId: home.id, catalogHeroId: home.heroId },

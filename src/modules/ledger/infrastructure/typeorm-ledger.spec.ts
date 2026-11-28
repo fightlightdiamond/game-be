@@ -3,7 +3,7 @@ import { TypeOrmLedger } from './typeorm-ledger';
 
 type UserRow = {
   id: number;
-  balance: number;
+  balance: number | null;
   email: string;
   firstName: string;
   avatar: string;
@@ -51,7 +51,12 @@ class AccountsTable {
     if (sql.includes('balance >= ?')) {
       const [amount, accountId, guard] = params;
       const row = this.rows.find((item) => item.id === accountId);
-      if (!row || row.balance < amount || amount !== guard) {
+      if (
+        !row ||
+        row.balance == null ||
+        row.balance < amount ||
+        amount !== guard
+      ) {
         return { affectedRows: 0 };
       }
       row.balance -= amount;
@@ -60,7 +65,7 @@ class AccountsTable {
 
     const [amount, accountId] = params;
     const row = this.rows.find((item) => item.id === accountId);
-    if (!row) {
+    if (!row || (sql.includes('balance IS NOT NULL') && row.balance == null)) {
       return { affectedRows: 0 };
     }
     row.balance += amount;
@@ -125,8 +130,26 @@ describe('TypeOrmLedger', () => {
       avatar: 'pic',
     });
     expect(table.calls).toEqual([
-      'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+      'UPDATE accounts SET balance = balance + ? WHERE id = ? AND balance IS NOT NULL',
     ]);
+  });
+
+  it('changes no row when the account has no balance', async () => {
+    const table = new AccountsTable([
+      {
+        id: 1,
+        balance: null,
+        email: 'a@b.c',
+        firstName: 'An',
+        avatar: 'pic',
+      },
+    ]);
+    const ledger = ledgerFor(table);
+
+    await expect(ledger.credit(1, 100)).rejects.toThrow(
+      'No balance for account 1',
+    );
+    expect(table.rows[0].balance).toBeNull();
   });
 
   it('changes no row when the debit is greater than the balance', async () => {

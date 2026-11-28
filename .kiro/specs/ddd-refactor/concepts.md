@@ -8,7 +8,7 @@ The physical table and column names are in the last section of this file.
 
 ## Combat
 
-Core domain. Upstream supplier. Contract: `simulate(Fighter, Fighter) → CombatResult`.
+Core domain. Upstream. House betting and roster conform to `simulate(Fighter, Fighter) → CombatResult`.
 
 These rules are the loop `RoundService` and `EloMatchService` both ran. The later `CombatEngine` port is not the rule where it disagrees: it drops max health, gives a speed tie to home, runs a 20th turn, and omits the Nezha part of the blow.
 
@@ -72,7 +72,7 @@ Events this context publishes:
 | Event | When | Payload |
 |---|---|---|
 | `BettingOpened` | 0:00 | `matchId`, the two public fighters, `openedAt`. No winner. No log |
-| `FightRevealed` | 2:00 | `matchId`, `winnerId`, the turn log, phase |
+| `FightRevealed` | 2:00 | `matchId`, `winnerId` (the catalog hero id), the turn log, phase |
 | `RewardsPaid` | 5:00, after credits commit | `matchId`, list of `{ accountId, stakeAmount, payout }` |
 | `StakePlaced` | A stake has committed. This event stays inside house betting | `matchId`, `accountId`, catalog hero id, `amount`. Audit only |
 
@@ -88,7 +88,7 @@ Supporting domain. Customer of Combat for a challenge. Listens to `RewardsPaid`.
 | `Gem` | Concept | A stone of one type and one level, counted in storage | Types are `HP`, `ATK`, `DEF`, `CRIT_RATE`, `CRIT_DMG`, `SPD`. A gem does not change stats. There is no attach rule | `grantGem` |
 | `drop` | Verb | May add a level-1 gem after a winning stake is credited | A roll from 1 to 100 drops when it is at most 5. The type is uniform among the six. The count in storage increases by 1 | |
 | `levelUpGem` | Verb | Spend stored gems of one type and level for a chance at one gem of the next level | Chance, as a percent, is `(spent / 10) × 100`. A roll from 1 to 100 succeeds when it is at most that chance. The spent gems are removed whether or not it succeeds | |
-| `allocatePoints` | Verb | Set the point split on an `OwnedHero` | Rejected when the sum exceeds level. Then attack is `1000 × (1 + 0.01 × atk points)`, defense is `round(200 × (1 + 0.023 × def points))`, health is `10000 × (1 + 0.0138 × hp points)`, speed is `200 × (1 + 0.01 × spd points)`, and crit rate is `20 + round(0.25 × crit rate points)` | |
+| `allocatePoints` | Verb | Set the point split on an `OwnedHero` | Rejected when a point is negative or the sum exceeds level. Then attack is `1000 × (1 + 0.01 × atk points)`, defense is `round(200 × (1 + 0.023 × def points))`, health is `10000 × (1 + 0.0138 × hp points)`, speed is `200 × (1 + 0.01 × spd points)`, and crit rate is `20 + round(0.25 × crit rate points)` | |
 | `levelUp` | Verb | Pay the fee, then increase level by 1 | The fee is `2^(currentLevel + 1)` | The legacy write that persists `currentLevel + 2` |
 
 Events this context publishes after the fact has committed. A refused claim, a failed debit, and a missed gem roll publish nothing.
@@ -98,7 +98,7 @@ Events this context publishes after the fact has committed. A refused claim, a f
 | `OwnedHeroClaimed` | `claim` has stored the owned hero | `accountId`, `ownedHeroId`, catalog hero id. Level 0. Elo 1600 |
 | `PointsAllocated` | The point split is stored | `accountId`, `ownedHeroId`, `atk`, `def`, `hp`, `spd`, `critRate` |
 | `OwnedHeroLeveled` | The fee was debited and the level is one higher | `accountId`, `ownedHeroId`, the new level, the fee |
-| `ChallengeCompleted` | Both Elo numbers are stored | `challengeId`, `accountId`, both owned-hero ids, `winnerId`, `loserId`, `homeElo`, `awayElo` |
+| `ChallengeCompleted` | Both Elo numbers are stored | `challengeId`, `accountId`, both owned-hero ids, `winnerId` and `loserId` (those owned-hero ids), `homeElo`, `awayElo` |
 | `GemDropped` | A level-1 gem was added | `accountId`, gem type, level 1 |
 | `GemLevelUpFinished` | The spent gems are removed | `accountId`, type, level, `spent`, `gained` |
 
@@ -108,7 +108,7 @@ Generic domain. Knows amounts. Does not know matches, days, or logins.
 
 | Name | Kind | Definition | Rules | Do not say |
 |---|---|---|---|---|
-| `Balance` | Concept | The money of one `AccountId`. Column `accounts.balance` | Never negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount | `Wallet` on the account |
+| `Balance` | Concept | The money of one `AccountId`. Column `accounts.balance` | Never negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount only when a balance already exists | `Wallet` on the account |
 | `debit` | Verb | Subtract an amount | One conditional update. Do not load the account row and write it back | |
 | `credit` | Verb | Add an amount | Same write rule as `debit` | |
 
@@ -127,7 +127,7 @@ Not domains.
 | Name | Kind | Definition | Do not say |
 |---|---|---|---|
 | `Account` | Technical | Email, password, role, confirmation, address. Other contexts receive `AccountId` only | `User` when the meaning is this identity, or when the meaning is the balance |
-| Notification | Technical | Emits `BettingOpened`, `FightRevealed`, and `RewardsPaid`. Does not open, reveal, or settle a match | A context that owns the clock |
+| Notification | Technical | Emits `BettingOpened`, `FightRevealed`, and `RewardsPaid` on the socket as `betting`, `matching`, and `reward`. Does not open, reveal, or settle a match | A context that owns the clock. Mail. The granted day |
 
 ## Physical names
 

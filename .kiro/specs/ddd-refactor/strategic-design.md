@@ -49,7 +49,7 @@ Gems are part of roster. A drop listens to `RewardsPaid`. It is not a rule of th
 
 ### Generic domain
 
-**Ledger** is a generic domain. The concept is `Balance`. The only rule is that a balance never goes negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount. The `×2` payout and the level-up fee are rules of the domain that names the amount. The ledger only receives that amount.
+**Ledger** is a generic domain. The concept is `Balance`. The only rule is that a balance never goes negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount only when a balance already exists. The `×2` payout and the level-up fee are rules of the domain that names the amount. The ledger only receives that amount.
 
 The write is one conditional update (`balance = balance ± amount`, and `balance >= amount` on debit).
 
@@ -60,7 +60,7 @@ These have no business rule. Wrap a library.
 | Capability | Use | Holds no rule for |
 |---|---|---|
 | Account | Passport, JWT, bcrypt, email confirmation, address | Balance, heroes, stakes. Login is the moment the daily grant runs. That grant is not an account rule |
-| Notification | Socket.IO, email, Redis | When a match opens, is revealed, or is settled. It does not run the match clock |
+| Notification | Socket.IO | When a match opens, is revealed, or is settled. It does not run the match clock. Mail confirmation stays on Account. The granted day stays with the login grant |
 
 ### A rule with no domain
 
@@ -78,9 +78,9 @@ The public winner is hidden and the public turn log is empty while the match is 
 
 Each context has one language. An aggregate is a consistency boundary inside one context. The roots and the invariants they keep are in [tactical-design.md](./tactical-design.md). This section does not design the classes.
 
-### Combat — core domain, upstream supplier
+### Combat — core domain, upstream
 
-The language contains fighters, turns, traits, and results. Combat is the upstream supplier of that language. House betting and roster are customers. They call `simulate` and conform to `CombatResult`. They do not own or edit the fight rules, and they are not part of the core.
+The language contains fighters, turns, traits, and results. Combat is the upstream of that language. House betting and roster conform. They call `simulate` and take `CombatResult` as combat defines it. They do not own or edit the fight rules, and they are not part of the core.
 
 Inside: `Fighter`, `Trait` (11 hero names), `Turn`, `CombatResult`, a seedable random source.
 
@@ -97,7 +97,7 @@ In this language, "match" means the house match.
 Inside:
 
 - `HouseMatch`: phase, two frozen `Fighter`s, the internal `CombatResult`, and whether the public view is still hidden.
-- `Stake`: one `AccountId`, one match, one catalog `Hero`, `amount > 0`.
+- `Stake`: one `AccountId`, one match, the catalog hero id of one of the two fighters, `amount > 0`.
 
 Rules:
 
@@ -155,7 +155,9 @@ A successful login is the moment the daily login grant runs. That grant is not a
 
 ### Notification — technical, no aggregate
 
-Socket, email, Redis. They subscribe to the published language and emit. They do not call `open`, `reveal`, or `settle`. The match clock belongs to house betting. Bull is the delay mechanism that context uses. It is not a context.
+Socket only. It subscribes to the three events that leave house betting and emits them. It does not call `open`, `reveal`, or `settle`. The match clock belongs to house betting. Mail confirmation belongs to Account. The granted day is stored for the login grant, which runs in Account. Bull is the delay mechanism house betting uses. It is not a context.
+
+On the socket the channels stay `betting`, `matching`, and `reward`. Those names are the client protocol. The domain words remain `BettingOpened`, `FightRevealed`, and `RewardsPaid`.
 
 ## 5. Context map
 
@@ -173,29 +175,29 @@ flowchart LR
 
   catalog -->|"OHS, PublishedHero"| arena
   catalog -->|"OHS, PublishedHero"| roster
-  combat -->|"simulate"| arena
-  combat -->|"simulate"| roster
+  combat -->|"Conformist, simulate"| arena
+  combat -->|"Conformist, simulate"| roster
   ledger -->|"debit and credit"| arena
-  ledger -->|"debit and credit"| roster
+  ledger -->|"debit"| roster
   ledger -->|"credit on the first login of the day"| identity
   identity -->|"AccountId"| ledger
   identity -->|"AccountId"| arena
   identity -->|"AccountId"| roster
-  arena -->|"BettingOpened, FightRevealed, RewardsPaid"| notify
-  arena -->|"RewardsPaid"| roster
+  arena -->|"Conformist: BettingOpened, FightRevealed, RewardsPaid"| notify
+  arena -->|"Conformist, RewardsPaid"| roster
 ```
 
 ### Relationships
 
 **Catalog to house betting, and catalog to roster.** The catalog is upstream reference data, published as an Open Host Service. The published language is `PublishedHero`: id, name, element, position, and the stats a caller freezes. The catalog `Hero` class stays inside the catalog, including the HTTP read of a hero. House betting and roster do not import that class. They freeze a `Fighter` from `PublishedHero`. `claim` copies the catalog id and the five stored stats from the same publication. This is not an anti-corruption layer. The upstream shape is small and explicit.
 
-**Combat is the upstream supplier** of house betting and of challenge. The relationship is Customer-Supplier. The published service is `simulate(Fighter, Fighter) → CombatResult`. Callers pass fighters in and conform to the result. A trait change is an upstream change. Both customers adapt. Neither customer edits the fight rules. Combat does not depend on Nest, TypeORM, or Bull.
+**Combat is the upstream of the fight.** House betting and roster conform. Challenge is the roster call that uses this service. The published service is `simulate(Fighter, Fighter) → CombatResult`. Callers pass fighters in and take the result as combat defines it. A trait change is an upstream change. Both sides take that change. Neither edits the fight rules. Combat does not depend on Nest, TypeORM, or Bull.
 
-**The ledger is the upstream of the money.** House betting, roster, and the login grant are the customers. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the stake row commit together. Level-up and the login grant call the port, because they do not share that transaction. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
+**The ledger is the upstream of the money.** House betting conforms to `debit` and `credit`. Roster conforms to `debit` on level-up. Account conforms to `credit` when the login grant runs. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the stake row commit together. Level-up and the login grant call the port, because they do not share that transaction. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
 
 **Account publishes `AccountId`.** It is a number defined in the account context. The ledger port uses that type. Other contexts store the number and do not receive an `Account`. This is not an event stream. The daily login grant is the one call from login into the ledger: create a zero balance when missing, then `credit(100)` if today's grant has not been taken.
 
-**House betting publishes events. Notification conforms.** `BettingOpened` carries no winner and no turn log. `FightRevealed` carries both, because the window is already closed. Notification does not own the clock.
+**House betting publishes events. Notification conforms.** `BettingOpened` carries no winner and no turn log. `FightRevealed` carries both, because the window is already closed. Notification does not own the clock. On the socket it emits those facts as `betting`, `matching`, and `reward`.
 
 **Roster conforms to `RewardsPaid`.** Gems listen. House betting does not import the roster module and does not dispatch `AddGemCommand`.
 
@@ -208,7 +210,7 @@ Events that leave house betting:
 | Event | When | Public payload |
 |---|---|---|
 | `BettingOpened` | The window has just opened | `matchId`, two public fighters, `openedAt`. No winner. No log |
-| `FightRevealed` | The window has closed and the fight is public. Two minutes after open | `matchId`, `winnerId`, the turn log, phase |
+| `FightRevealed` | The window has closed and the fight is public. Two minutes after open | `matchId`, `winnerId` (the catalog hero id), the turn log, phase |
 | `RewardsPaid` | Credits and the settled mark have committed in one transaction | `matchId`, list of `{ accountId, stakeAmount, payout }` |
 
 `StakePlaced` is published inside house betting when the stake row commits. No other context handles it. `RewardsPaid` is not published and then hoped to credit. Synchronous ledger calls are not events. Placing a stake and leveling up need the debit result immediately.
@@ -266,7 +268,7 @@ The previous Vietnamese draft had these inconsistencies. This English text is th
 | Elo shares the `house_matches` table | Elo is `@Entity('elo-matches')` | Challenge uses `elo-matches`. A house match uses `house_matches` |
 | `RewardsPaid` may be published when credits are merely queued | A crash between publish and credit pays nobody or pays twice | Publish only after the settlement transaction commits |
 | House betting is the core, and Combat is only a kernel inside it | The differentiating rules are the 11 traits and the turn loop. Stakes attach money to a finished `CombatResult` | Combat is the only core domain. House betting is supporting |
-| Combat is a Shared Kernel co-owned with its callers | Fight rules are the product's distinctive rules. Betting and Elo must not change them | Combat is the upstream supplier. Customers call `simulate` and conform to `CombatResult` |
+| Combat is a Shared Kernel co-owned with its callers | Fight rules are the product's distinctive rules. Betting and Elo must not change them | Combat is upstream. House betting and roster conform to `simulate` and take `CombatResult` as combat defines it |
 | The match clock is the code clock, and notification runs it | A house match has one 5-minute life: 2 minutes open, 3 minutes revealed, settle at the end. The next match starts then | House betting owns that timeline. Notification only emits. `FightRevealed` carries the winner and the turn log |
 | Starting money has no rule | A new login has nothing to stake with, and `Balance` is never opened | The first login of a calendar day in `Asia/Ho_Chi_Minh` opens a zero balance when needed and credits 100 once |
 | The hero catalog is a supporting domain | A catalog row has no invariant, formula, or state transition | `Hero` in the catalog is reference data. Roster remains a domain because `OwnedHero` has rules |

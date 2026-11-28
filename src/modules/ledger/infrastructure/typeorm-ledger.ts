@@ -10,7 +10,7 @@ import {
 const DEBIT_BALANCE_SQL =
   'UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ?';
 const CREDIT_BALANCE_SQL =
-  'UPDATE accounts SET balance = balance + ? WHERE id = ?';
+  'UPDATE accounts SET balance = balance + ? WHERE id = ? AND balance IS NOT NULL';
 
 export type BalanceSql = (
   statement: string,

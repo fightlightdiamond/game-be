@@ -84,7 +84,7 @@ An event is a fact in the past tense. Notification may emit it. Notification doe
 | Word | Say this |
 |---|---|
 | `BettingOpened` | The window has just opened. Payload: match id, the two public fighters, when it opened. No winner. No log |
-| `FightRevealed` | The window has closed and the fight is public. Payload: match id, winner id, the turn log, phase |
+| `FightRevealed` | The window has closed and the fight is public. Payload: match id, the catalog hero id of the winner, the turn log, phase |
 | `RewardsPaid` | Credits and the settled mark have committed. Payload: match id, and for each winning stake the account id, the stake amount, and the payout |
 | `StakePlaced` | A stake has committed. Payload: match id, account id, catalog hero id, amount. Audit only. It stays inside house betting |
 
@@ -94,7 +94,7 @@ An event is a fact in the past tense. Notification may emit it. Notification doe
 |---|---|---|---|
 | `OwnedHero` | Noun | The one hero an account owns: level, allocated points, computed stats, and an Elo number starting at 1600 | `UserHero`, `Hero` |
 | `claim` | Verb | Copy one catalog hero onto the account. Refused when the account already has an owned hero | |
-| `allocatePoints` | Verb | Set the point split. Refused when the sum exceeds level. The five formulas are in [concepts.md](./concepts.md) | `updateStats` |
+| `allocatePoints` | Verb | Set the point split. Refused when a point is negative or the sum exceeds level. The five formulas are in [concepts.md](./concepts.md) | `updateStats` |
 | `levelUp` | Verb | Pay `2^(currentLevel + 1)`, then increase level by exactly 1 | A write that increases level by 2 |
 | `Challenge` | Noun | A fight between two owned heroes that changes both Elo numbers | `EloMatch` when the meaning is a house match. `HouseMatch` |
 | `challenge` | Verb | Simulate the two owned heroes, then set both Elo numbers with `kFactor` 20 | `bet` |
@@ -111,7 +111,7 @@ These facts stay inside roster. Notification does not emit them.
 | `OwnedHeroClaimed` | The account has its one owned hero. Level 0. Elo 1600 |
 | `PointsAllocated` | The five point values are stored |
 | `OwnedHeroLeveled` | The fee was paid and the level is one higher |
-| `ChallengeCompleted` | Both Elo numbers are stored after the challenge |
+| `ChallengeCompleted` | Both Elo numbers are stored after the challenge. `winnerId` and `loserId` are the owned-hero ids |
 | `GemDropped` | A level-1 gem was added. A missed roll does not use this word |
 | `GemLevelUpFinished` | The spent gems are gone. `gained` says whether the next level was added |
 
@@ -121,7 +121,7 @@ These facts stay inside roster. Notification does not emit them.
 |---|---|---|---|
 | `Balance` | Noun | The money of one `AccountId`. Never negative. Column `accounts.balance` | `Wallet` on the account |
 | `debit` | Verb | Subtract an amount. Fails when the amount is greater than the balance | `deduct` as a second word. Do not load the account and write it back |
-| `credit` | Verb | Add an amount | `reward` |
+| `credit` | Verb | Add an amount to a balance that already exists. A missing balance changes no row | `reward` |
 
 The ledger does not know a match, a day, or a login. The caller decides the amount: `amount × 2`, the level-up fee, or 100.
 
@@ -139,7 +139,7 @@ Do not say that the ledger "knows the daily bonus", and do not say that registra
 |---|---|---|---|
 | `Account` | Noun | Email, password, role, confirmation, address | `User` for this identity. `User` for the balance |
 | `AccountId` | Noun | The number defined by Account. Other contexts store it. The ledger port uses this type | A `User` aggregate passed across a context. A type defined by the ledger |
-| Notification | Noun | Emits `BettingOpened`, `FightRevealed`, and `RewardsPaid` | The owner of the match clock |
+| Notification | Noun | Emits `BettingOpened`, `FightRevealed`, and `RewardsPaid` on the socket as `betting`, `matching`, and `reward` | The owner of the match clock. Mail. The granted day |
 
 ## Words that already mean two things
 

@@ -3,8 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Turn } from '../../../../combat/domain/value-objects/turn';
 import { Challenge, ChallengeParticipant } from '../../../domain/challenge';
+import { OwnedHero } from '../../../domain/owned-hero';
 import { ChallengeRepository } from '../../../domain/repositories/challenge.repository';
 import { ChallengeOrmEntity } from './challenge.orm-entity';
+import { toOwnedColumns } from './owned-hero.mapper';
+import { OwnedHeroOrmEntity } from './owned-hero.orm-entity';
 
 @Injectable()
 export class TypeOrmChallengeRepository implements ChallengeRepository {
@@ -17,6 +20,22 @@ export class TypeOrmChallengeRepository implements ChallengeRepository {
     const ormEntity = this.toOrm(challenge);
     const saved = await this.orm.save(ormEntity);
     return this.toDomain(saved);
+  }
+
+  async record(
+    home: OwnedHero,
+    away: OwnedHero,
+    challenge: Challenge,
+  ): Promise<Challenge> {
+    return this.orm.manager.transaction(async (manager) => {
+      const heroes = manager.getRepository(OwnedHeroOrmEntity);
+      await heroes.save(toOwnedColumns(home));
+      await heroes.save(toOwnedColumns(away));
+      const saved = await manager
+        .getRepository(ChallengeOrmEntity)
+        .save(this.toOrm(challenge));
+      return this.toDomain(saved);
+    });
   }
 
   async findByOwnedHeroId(ownedHeroId: number): Promise<Challenge[]> {

@@ -18,7 +18,7 @@ Combat returns `CombatResult` from `simulate`. The catalog reads `Hero`. The led
 |---|---|---|---|
 | `BettingOpened` | A new house match is `Open`. The result is already stored and is not in this payload | `matchId`, two public fighters (`id`, `name`, `element`, `position`), `openedAt`. No winner. No turn log | Notification emits it |
 | `StakePlaced` | One stake row has committed | `matchId`, `accountId`, catalog hero id, `amount` | No other context |
-| `FightRevealed` | The window has closed. The phase is `Revealed`. The simulation is the one stored at `open` | `matchId`, `winnerId`, the turn log, phase | Notification emits it |
+| `FightRevealed` | The window has closed. The phase is `Revealed`. The simulation is the one stored at `open` | `matchId`, `winnerId` (the catalog hero id), the turn log, phase | Notification emits it |
 | `RewardsPaid` | The winning stakes are credited `amount × 2` and the match is `Settled`, in one transaction. A second settle pays nothing and publishes nothing | `matchId`, and for each winning stake `accountId`, `stakeAmount`, `payout` | Notification emits it. Roster may `drop` a gem |
 
 `BettingOpened`, `FightRevealed`, and `RewardsPaid` leave the context. That boundary is the published language in [strategic-design.md](./strategic-design.md). `StakePlaced` stays inside house betting.
@@ -32,7 +32,7 @@ The next house match is not another event. After `RewardsPaid` is published, hou
 | `OwnedHeroClaimed` | An account has its one owned hero. Level is 0. Elo is 1600. A second claim publishes nothing | `accountId`, `ownedHeroId`, catalog hero id | No other context |
 | `PointsAllocated` | The five point values are stored, and their sum is within level | `accountId`, `ownedHeroId`, `atk`, `def`, `hp`, `spd`, `critRate` | No other context |
 | `OwnedHeroLeveled` | The fee `2^(previousLevel + 1)` was debited and the level is one higher | `accountId`, `ownedHeroId`, the new `level`, `fee` | No other context |
-| `ChallengeCompleted` | Both Elo numbers are stored after `simulate`, with `kFactor` 20 | `challengeId`, `accountId`, both owned-hero ids, `winnerId`, `loserId`, `homeElo`, `awayElo` | No other context |
+| `ChallengeCompleted` | Both Elo numbers are stored after `simulate`, with `kFactor` 20 | `challengeId`, `accountId`, both owned-hero ids, `winnerId` and `loserId` (those owned-hero ids), `homeElo`, `awayElo` | No other context |
 | `GemDropped` | A level-1 gem was added to storage. A roll above 5 publishes nothing | `accountId`, gem type, level `1` | No other context |
 | `GemLevelUpFinished` | The spent gems are removed. `gained` says whether one gem of the next level was added | `accountId`, type, the level that was spent, `spent`, `gained` | No other context |
 
@@ -64,7 +64,7 @@ The payout, the level-up fee, and the daily 100 are amounts the caller chooses. 
 | Invariant | If the operation would break it |
 |---|---|
 | At most one house match is `Open` or `Revealed` | `open` returns the match already in play and does not insert another |
-| The two fighters are two distinct catalog heroes | No match is inserted |
+| The two fighters are two distinct catalog heroes with `status` 1 | No match is inserted |
 | The match is stored already `Open`, with the full result stored and the public winner and turn log hidden | The insert writes that whole match. A public read while `Open` still hides the winner and the log |
 | `reveal` leaves the stored winner and the stored turn log as they were at `open` | Reveal does not simulate again and does not write a new result |
 | `amount` is greater than 0 | The stake is refused and nothing is written |
@@ -136,7 +136,7 @@ A transaction normally commits one aggregate. These operations still require an 
 | `placeStake` | `HouseMatch` and `Balance`, in one transaction | The stake row exists only together with its debit. A failed debit rolls the insert back |
 | `settle` | `HouseMatch` and each winning `Balance`, in one transaction | The credits and the `Settled` mark commit together |
 | `levelUp` | `Balance` first, then `OwnedHero` | The ledger port commits the debit. The hero is saved only after that debit has succeeded. A failed debit leaves the level unchanged |
-| `challenge` | Both `OwnedHero` aggregates, then `Challenge` | Both Elo numbers are the pair from one `simulate`, and the challenge row records that same simulation |
+| `challenge` | Both `OwnedHero` aggregates and `Challenge`, in one transaction | Both Elo numbers are the pair from one `simulate`, and the challenge row records that same simulation |
 | `levelUpGem` | The spent `Gem` and the next-level `Gem` of that account and type, in one transaction | The spent count drops by `spent`. A gained gem adds one to the next level in that same transaction |
 
 ## 3. Entities and value objects
@@ -312,7 +312,7 @@ The leaderboard is a query. It reads many owned heroes ordered by Elo and saves 
 | `save` | The record of one `simulate` |
 | `findByOwnedHeroId` | The challenges whose winner or loser is that owned hero |
 
-`challenge` saves each `OwnedHero` through that hero's repository, then saves this root.
+`challenge` saves both `OwnedHero` rows and this root in one transaction.
 
 #### `Gem`
 
