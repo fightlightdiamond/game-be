@@ -7,7 +7,6 @@ import { GrantedDay } from '../../../domain/granted-day';
 import { Ledger } from '../../../../ledger/domain/ledger';
 import { AccountRepository } from '../../../domain/repositories/account.repository';
 import { PasswordHasher } from '../../../infrastructure/auth/password-hasher';
-import { OpenBalance } from '../../../infrastructure/open-balance';
 import { LoginCommand } from './login.command';
 import { LoginHandler } from './login.handler';
 
@@ -52,49 +51,39 @@ describe('LoginHandler', () => {
   } as unknown as JwtService;
   const config = { get: () => 'secret' } as unknown as ConfigService;
 
-  function handler(days: Days, credits: number[]) {
+  function handler(days: Days, steps: string[]) {
     const ledger: Ledger = {
       debit: () => Promise.resolve(),
+      openIfMissing: () => {
+        steps.push('open');
+        return Promise.resolve();
+      },
       credit: (_id, amount) => {
-        credits.push(amount);
+        steps.push(`credit ${amount}`);
         return Promise.resolve();
       },
     };
-    const balances = {
-      openIfMissing: () => Promise.resolve(),
-    } as unknown as OpenBalance;
-    return new LoginHandler(
-      accounts,
-      hasher,
-      jwt,
-      config,
-      clock,
-      days,
-      ledger,
-      balances,
-    );
+    return new LoginHandler(accounts, hasher, jwt, config, clock, days, ledger);
   }
 
   it('credits 100 on the first login of the day and not on the second', async () => {
     const days = new Days();
-    const credits: number[] = [];
-    const login = handler(days, credits);
+    const steps: string[] = [];
+    const login = handler(days, steps);
 
     await login.execute(new LoginCommand('a@b.c', 'secret'));
     await login.execute(new LoginCommand('a@b.c', 'secret'));
 
-    expect(credits).toEqual([100]);
+    expect(steps).toEqual(['open', 'credit 100']);
   });
 
   it('does not keep the day when the credit fails', async () => {
     const days = new Days();
     const ledger: Ledger = {
       debit: () => Promise.resolve(),
+      openIfMissing: () => Promise.resolve(),
       credit: () => Promise.reject(new Error('down')),
     };
-    const balances = {
-      openIfMissing: () => Promise.resolve(),
-    } as unknown as OpenBalance;
     const login = new LoginHandler(
       accounts,
       hasher,
@@ -103,7 +92,6 @@ describe('LoginHandler', () => {
       clock,
       days,
       ledger,
-      balances,
     );
 
     await expect(

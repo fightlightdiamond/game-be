@@ -6,4 +6,5 @@ export const LEDGER = Symbol('LEDGER');
 export interface Ledger {
   debit(accountId: AccountId, amount: number): Promise<void>;
   credit(accountId: AccountId, amount: number): Promise<void>;
+  openIfMissing(accountId: AccountId): Promise<void>;
 }

@@ -11,7 +11,6 @@ import {
   AccountRepository,
 } from '../../../domain/repositories/account.repository';
 import { PasswordHasher } from '../../../infrastructure/auth/password-hasher';
-import { OpenBalance } from '../../../infrastructure/open-balance';
 import { LoginCommand } from './login.command';
 
 @CommandHandler(LoginCommand)
@@ -28,7 +27,6 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
     private readonly grantedDays: GrantedDay,
     @Inject(LEDGER)
     private readonly ledger: Ledger,
-    private readonly balances: OpenBalance,
   ) {}
 
   async execute(command: LoginCommand): Promise<{ token: string }> {
@@ -66,7 +64,7 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
       return;
     }
     try {
-      await this.balances.openIfMissing(accountId);
+      await this.ledger.openIfMissing(accountId);
       await this.ledger.credit(accountId, GRANT_AMOUNT);
     } catch (error) {
       await this.grantedDays.release(accountId, today);

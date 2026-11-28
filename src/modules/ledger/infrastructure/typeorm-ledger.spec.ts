@@ -44,6 +44,16 @@ class AccountsTable {
         throw new Error(`ledger write mentions ${column}`);
       }
     }
+    if (sql.startsWith('UPDATE accounts SET balance = 0')) {
+      const [accountId] = params;
+      const row = this.rows.find((item) => item.id === accountId);
+      if (!row || row.balance != null) {
+        return { affectedRows: 0 };
+      }
+      row.balance = 0;
+      return { affectedRows: 1 };
+    }
+
     if (!sql.startsWith('UPDATE accounts SET balance = balance')) {
       throw new Error(sql);
     }
@@ -131,6 +141,36 @@ describe('TypeOrmLedger', () => {
     });
     expect(table.calls).toEqual([
       'UPDATE accounts SET balance = balance + ? WHERE id = ? AND balance IS NOT NULL',
+    ]);
+  });
+
+  it('opens a null balance at 0 and leaves an existing balance unchanged', async () => {
+    const table = new AccountsTable([
+      {
+        id: 1,
+        balance: null,
+        email: 'a@b.c',
+        firstName: 'An',
+        avatar: 'pic',
+      },
+      {
+        id: 2,
+        balance: 40,
+        email: 'c@d.e',
+        firstName: 'Bo',
+        avatar: 'pic',
+      },
+    ]);
+    const ledger = ledgerFor(table);
+
+    await ledger.openIfMissing(1);
+    await ledger.openIfMissing(2);
+
+    expect(table.rows[0].balance).toBe(0);
+    expect(table.rows[1].balance).toBe(40);
+    expect(table.calls).toEqual([
+      'UPDATE accounts SET balance = 0 WHERE id = ? AND balance IS NULL',
+      'UPDATE accounts SET balance = 0 WHERE id = ? AND balance IS NULL',
     ]);
   });
 

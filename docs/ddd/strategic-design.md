@@ -193,7 +193,7 @@ flowchart LR
 
 **Combat is the upstream of the fight.** House betting and roster conform. Challenge is the roster call that uses this service. The published service is `simulate(Fighter, Fighter) → CombatResult`. Callers pass fighters in and take the result as combat defines it. A trait change is an upstream change. Both sides take that change. Neither edits the fight rules. Combat does not depend on Nest, TypeORM, or Bull.
 
-**The ledger is the upstream of the money.** House betting conforms to `debit` and `credit`. Roster conforms to `debit` on level-up. Account conforms to `credit` when the login grant runs. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the match row commit together. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
+**The ledger is the upstream of the money.** House betting conforms to `debit` and `credit`. Roster conforms to `debit` on level-up. Account conforms to `credit` when the login grant runs. The port offers `debit`, `credit`, and `openIfMissing`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the match row commit together. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
 
 **Account publishes `AccountId`.** It is a number defined in the account context. The ledger port uses that type. Other contexts store the number and do not receive an `Account`. This is not an event stream. The daily login grant is the one call from login into the ledger: create a zero balance when missing, then `credit(100)` if today's grant has not been taken.
 
@@ -227,7 +227,7 @@ Events that leave house betting:
 
 The modules follow this map.
 
-- Ledger `debit` and `credit` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. A failed debit throws `InsufficientBalanceException`.
+- Ledger `debit`, `credit`, and `openIfMissing` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. A failed debit throws `InsufficientBalanceException`.
 - `AccountId` is the number defined by Account. The ledger port uses that type. Other contexts store the number.
 - `HouseMatch` and `Challenge` stay separate. Challenge uses `elo-matches`.
 - A house match keeps the stored result and a public view. `open` writes the stored winner.

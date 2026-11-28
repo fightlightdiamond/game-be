@@ -26,7 +26,7 @@ Done when a fixed roll reproduces one trait, a speed tie, an equal-health ending
 
 Take money off the account.
 
-- New ledger module. `debit` and `credit` are one conditional update on `users.balance` by `AccountId`. An insufficient debit changes no row.
+- New ledger module. `debit` and `credit` are one conditional update on `accounts.balance` by `AccountId`. An insufficient debit changes no row. A credit changes no row when the balance is null.
 - Delete `Wallet`, `DeductBalanceCommand`, and `CreditBalanceCommand` from the account aggregate. Callers depend on the ledger port.
 - The ledger writes `accounts.balance` only. It does not write name, email, or avatar.
 
@@ -36,7 +36,7 @@ Done when two concurrent debits cannot drive the balance negative, and a ledger 
 
 Rename the match the account stakes on, and make the clock and the money one transaction.
 
-- `BettingMatch` becomes `HouseMatch`. `Bet` becomes `Stake`. `amount` is the stake. Phases are `Open`, `Revealed`, `Settled`. The mapper keeps `PENDING`, `BETTING`, `FIGHTING`, and `END` in the column.
+- `BettingMatch` becomes `HouseMatch`. `Bet` becomes `Stake`. `amount` is the stake. Phases are `Open`, `Revealed`, `Settled`. The column stores those phase names.
 - `open` creates the match already `Open`, after `simulate`. The public winner and turn log are hidden. The stored `CombatResult` is complete. `toOrm` writes the stored result, not the public view.
 - `placeStake` accepts one stake per account, only while `Open`, only on one of the two catalog heroes. The debit and the insert commit together. A unique `(accountId, matchId)` backs the rule.
 - `reveal` at 2:00 publishes the winner and the log. It does not simulate again.

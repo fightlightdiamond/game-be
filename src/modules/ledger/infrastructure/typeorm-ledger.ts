@@ -11,6 +11,8 @@ const DEBIT_BALANCE_SQL =
   'UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ?';
 const CREDIT_BALANCE_SQL =
   'UPDATE accounts SET balance = balance + ? WHERE id = ? AND balance IS NOT NULL';
+const OPEN_BALANCE_SQL =
+  'UPDATE accounts SET balance = 0 WHERE id = ? AND balance IS NULL';
 
 export type BalanceSql = (
   statement: string,
@@ -48,6 +50,14 @@ export async function creditBalance(
   }
 }
 
+/** Sets a missing balance to 0. An existing balance is left as it is. */
+export async function openBalance(
+  sql: BalanceSql,
+  accountId: AccountId,
+): Promise<void> {
+  await sql(OPEN_BALANCE_SQL, [accountId]);
+}
+
 @Injectable()
 export class TypeOrmLedger implements Ledger {
   constructor(private readonly dataSource: DataSource) {}
@@ -65,6 +75,13 @@ export class TypeOrmLedger implements Ledger {
       (statement, params) => this.dataSource.query(statement, params),
       accountId,
       amount,
+    );
+  }
+
+  async openIfMissing(accountId: AccountId): Promise<void> {
+    await openBalance(
+      (statement, params) => this.dataSource.query(statement, params),
+      accountId,
     );
   }
 }

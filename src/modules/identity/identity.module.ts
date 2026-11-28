@@ -14,7 +14,6 @@ import { AccountOrmEntity } from './infrastructure/persistence/typeorm/account.o
 import { TypeOrmAccountRepository } from './infrastructure/persistence/typeorm/account.repository';
 import { PasswordHasher } from './infrastructure/auth/password-hasher';
 import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
-import { OpenBalance } from './infrastructure/open-balance';
 import { RedisGrantedDay } from './infrastructure/redis-granted-day';
 
 import { RegisterAccountHandler } from './application/commands/register-account/register-account.handler';
@@ -42,7 +41,6 @@ import { AuthController } from './presentation/http/auth.controller';
     GetAccountByEmailHandler,
     PasswordHasher,
     JwtStrategy,
-    OpenBalance,
     TypeOrmAccountRepository,
     { provide: ACCOUNT_REPOSITORY, useClass: TypeOrmAccountRepository },
     { provide: CLOCK, useClass: SystemClock },

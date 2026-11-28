@@ -10,7 +10,7 @@ A domain event is a fact in the past tense. The business can say it has already 
 
 Each event belongs to the context that committed the fact.
 
-Combat returns `CombatResult` from `simulate`. The catalog reads `Hero`. The ledger answers `debit` and `credit` in the same call. Account runs the login grant by calling `credit(100)`. Those four publish no domain event. The caller needs the result before it continues.
+Combat returns `CombatResult` from `simulate`. The catalog reads `Hero`. The ledger answers `debit`, `credit`, and `openIfMissing` in the same call. Account runs the login grant by calling `openIfMissing`, then `credit(100)`. Those four publish no domain event. The caller needs the result before it continues.
 
 ### House betting
 
@@ -152,7 +152,7 @@ A state change of an entity inside an aggregate goes through that aggregate's ro
 
 | Kind | What | Identity or equality |
 |---|---|---|
-| Entity, root | `Balance` | One `AccountId`. `debit` and `credit` are the only writes |
+| Entity, root | `Balance` | One `AccountId`. `debit`, `credit`, and `openIfMissing` are the writes |
 | Value | The amount, an integer | Replaced by the conditional update. Never negative is the invariant |
 
 `AccountId` is the identity of this root. Account defines that number. The ledger does not own an `Account`.
@@ -327,7 +327,7 @@ One stack is one root. `levelUpGem` commits two roots, so the contract is the co
 
 | Contract | Kind | What it is for |
 |---|---|---|
-| `Ledger` | Port | `debit` and `credit` of one `AccountId`. There is no `Balance` repository and no load-then-save of the amount |
+| `Ledger` | Port | `debit`, `credit`, and `openIfMissing` of one `AccountId`. `openIfMissing` sets a null balance to 0. There is no `Balance` repository and no load-then-save of the amount |
 | `GrantedDay` | Port | Claim or release the calendar day of one account. `claim` applies `shouldGrant` |
 | `Clock` | Port | The instant the login grant turns into a calendar day |
 | `Roll` | Port | The integer for `drop` and for `levelUpGem` |
