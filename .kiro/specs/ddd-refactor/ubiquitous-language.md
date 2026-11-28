@@ -95,7 +95,7 @@ An event is a fact in the past tense. Notification may emit it. Notification doe
 | `OwnedHero` | Noun | The one hero an account owns: level, allocated points, computed stats, and an Elo number starting at 1600 | `UserHero`, `Hero` |
 | `claim` | Verb | Copy one catalog hero onto the account. Refused when the account already has an owned hero | |
 | `allocatePoints` | Verb | Set the point split. Refused when a point is negative or the sum exceeds level. The five formulas are in [concepts.md](./concepts.md) | `updateStats` |
-| `levelUp` | Verb | Pay `2^(currentLevel + 1)`, then increase level by exactly 1 | A write that increases level by 2 |
+| `levelUp` | Verb | Pay `2^(currentLevel + 1)` from the account that owns the hero and raise the level by 1 in the same commit. Another account's hero is refused | A write that increases level by 2 |
 | `Challenge` | Noun | A fight between two owned heroes that changes both Elo numbers | `EloMatch` when the meaning is a house match. `HouseMatch` |
 | `challenge` | Verb | Simulate the two owned heroes, then set both Elo numbers with `kFactor` 20 | `bet` |
 | `Gem` | Noun | A stone of type `HP`, `ATK`, `DEF`, `CRIT_RATE`, `CRIT_DMG`, or `SPD`, with a level and a count in storage | A modifier of a fighter's stats |

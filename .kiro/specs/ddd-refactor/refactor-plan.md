@@ -62,7 +62,7 @@ One owned hero, the real stat formulas, and gems after the payout.
 
 - `UserHero` becomes `OwnedHero`. `claim` copies one catalog hero and refuses a second. Level starts at 0. The Elo number starts at 1600.
 - `allocatePoints` uses the five formulas in concepts.md and refuses a sum above level.
-- `levelUp` debits `2^(currentLevel + 1)` through the ledger port, then increases level by 1. A failed debit leaves the level unchanged.
+- `levelUp` debits `2^(currentLevel + 1)` from the owning account and raises the level by 1 in that same transaction. A failed debit leaves the level unchanged.
 - `challenge` calls `simulate` with the computed stats, including crit damage, dodge, and the other fighter fields. It does not pass zeros. Both Elo numbers are updated with `kFactor` 20. The word `EloRating` is not a type. `EloMatch` as a class name becomes `Challenge`. The table stays `elo-matches`.
 - `drop` listens to `RewardsPaid`. A roll from 1 to 100 adds a level-1 gem of a random type when the roll is at most 5. `levelUpGem` spends storage for a chance at the next level. There is no `attach` and no `AddGem` command from house betting.
 

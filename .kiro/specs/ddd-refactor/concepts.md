@@ -82,16 +82,16 @@ Supporting domain. Customer of Combat for a challenge. Listens to `RewardsPaid`.
 
 | Name | Kind | Definition | Rules | Do not say |
 |---|---|---|---|---|
-| `OwnedHero` | Concept | The one hero an account owns: level, allocated points, computed stats, and an Elo number | `claim` copies one catalog hero onto the account and is refused when the account already has one. Level starts at 0. Elo starts at 1600. The sum of allocated points does not exceed level. Level-up debits `2^(currentLevel + 1)`, then level increases by exactly 1 | `UserHero`. Elo is a number on this concept, not a separate concept |
+| `OwnedHero` | Concept | The one hero an account owns: level, allocated points, computed stats, and an Elo number | `claim` copies one catalog hero onto the account and is refused when the account already has one. Level starts at 0. Elo starts at 1600. The sum of allocated points does not exceed level. Level-up debits `2^(currentLevel + 1)` from that account, then level increases by exactly 1 | `UserHero`. Elo is a number on this concept, not a separate concept |
 | `claim` | Verb | Take one catalog hero as the account's owned hero | Copies that hero's stats. Refused if the account already has an owned hero | |
 | `Challenge` | Concept | A fight between two `OwnedHero`s that changes both Elo numbers | Calls `simulate` with the owned heroes' computed stats. Does not use `HouseMatch` phases or stakes. Home's outcome is 1 only when home's remaining health is strictly greater. Otherwise home's outcome is 0. New numbers come from `@studimax/elo` with `kFactor` 20 | `EloMatch` as a house match |
 | `Gem` | Concept | A stone of one type and one level, counted in storage | Types are `HP`, `ATK`, `DEF`, `CRIT_RATE`, `CRIT_DMG`, `SPD`. A gem does not change stats. There is no attach rule | `grantGem` |
 | `drop` | Verb | May add a level-1 gem after a winning stake is credited | A roll from 1 to 100 drops when it is at most 5. The type is uniform among the six. The count in storage increases by 1 | |
 | `levelUpGem` | Verb | Spend stored gems of one type and level for a chance at one gem of the next level | Chance, as a percent, is `(spent / 10) × 100`. A roll from 1 to 100 succeeds when it is at most that chance. The spent gems are removed whether or not it succeeds | |
 | `allocatePoints` | Verb | Set the point split on an `OwnedHero` | Rejected when a point is negative or the sum exceeds level. Then attack is `1000 × (1 + 0.01 × atk points)`, defense is `round(200 × (1 + 0.023 × def points))`, health is `10000 × (1 + 0.0138 × hp points)`, speed is `200 × (1 + 0.01 × spd points)`, and crit rate is `20 + round(0.25 × crit rate points)` | |
-| `levelUp` | Verb | Pay the fee, then increase level by 1 | The fee is `2^(currentLevel + 1)` | The legacy write that persists `currentLevel + 2` |
+| `levelUp` | Verb | Pay the fee from the account that owns the hero, then increase level by 1 | The fee is `2^(currentLevel + 1)`. The fee and the new level commit together. Another account's hero is refused before that transaction | The legacy write that persists `currentLevel + 2` |
 
-Events this context publishes after the fact has committed. A refused claim, a failed debit, and a missed gem roll publish nothing.
+Events this context publishes after the fact has committed. A refused claim, a level-up of another account's hero, a failed debit, and a missed gem roll publish nothing.
 
 | Event | When | Payload |
 |---|---|---|
@@ -110,7 +110,7 @@ Generic domain. Knows amounts. Does not know matches, days, or logins.
 |---|---|---|---|---|
 | `Balance` | Concept | The money of one `AccountId`. Column `accounts.balance` | Never negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount only when a balance already exists | `Wallet` on the account |
 | `debit` | Verb | Subtract an amount | One conditional update. Do not load the account row and write it back | |
-| `credit` | Verb | Add an amount | Same write rule as `debit` | |
+| `credit` | Verb | Add an amount to a balance that already exists | One conditional update. A null balance changes no row. Do not load the account row and write it back | |
 
 Payout `× 2`, the level-up fee, and the daily 100 are decided by the caller. The ledger receives the amount.
 

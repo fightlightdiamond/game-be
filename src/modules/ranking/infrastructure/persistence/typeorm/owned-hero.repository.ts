@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { OwnedHero } from '../../../domain/owned-hero';
 import { LeaderboardQuery } from '../../../domain/leaderboard.query';
 import { OwnedHeroRepository } from '../../../domain/repositories/owned-hero.repository';
+import { levelUpIn } from './level-up.in';
 import { rowToOwned, toOwnedColumns } from './owned-hero.mapper';
 import { OwnedHeroOrmEntity } from './owned-hero.orm-entity';
 
@@ -29,6 +30,22 @@ export class TypeOrmOwnedHeroRepository
   async save(hero: OwnedHero): Promise<OwnedHero> {
     const saved = await this.orm.save(toOwnedColumns(hero));
     return rowToOwned(saved);
+  }
+
+  async levelUp(hero: OwnedHero, fee: number): Promise<OwnedHero> {
+    return this.orm.manager.transaction((manager) =>
+      levelUpIn(
+        (sql, params) => manager.query(sql, params),
+        hero,
+        fee,
+        async (next) => {
+          const saved = await manager
+            .getRepository(OwnedHeroOrmEntity)
+            .save(toOwnedColumns(next));
+          return rowToOwned(saved);
+        },
+      ),
+    );
   }
 
   async find(options: { page: number; limit: number }): Promise<OwnedHero[]> {

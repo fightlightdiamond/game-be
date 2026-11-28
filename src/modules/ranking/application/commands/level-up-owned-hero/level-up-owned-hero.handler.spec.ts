@@ -1,5 +1,4 @@
 import { InsufficientBalanceException } from '../../../../ledger/domain/insufficient-balance.exception';
-import { Ledger } from '../../../../ledger/domain/ledger';
 import { OwnedHeroLeveled } from '../../../domain/events/owned-hero-leveled.event';
 import { OwnedHero } from '../../../domain/owned-hero';
 import { OwnedHeroRepository } from '../../../domain/repositories/owned-hero.repository';
@@ -28,31 +27,28 @@ function heroAt(level: number): OwnedHero {
 }
 
 describe('LevelUpOwnedHeroHandler', () => {
-  it('debits first and persists level 1 from level 0', async () => {
+  it('commits level 1 from level 0 with the fee', async () => {
     const hero = heroAt(0);
-    let levelWhenDebited = -1;
+    let fee = 0;
     const heroes: OwnedHeroRepository = {
       findById: () => Promise.resolve(hero),
       findByAccountId: () => Promise.resolve(hero),
       save: (owned) => Promise.resolve(owned),
-    };
-    const ledger: Ledger = {
-      debit: (_accountId, amount) => {
-        levelWhenDebited = hero.level;
-        expect(amount).toBe(2);
-        return Promise.resolve();
+      levelUp: (owned, amount) => {
+        fee = amount;
+        owned.levelUp();
+        return Promise.resolve(owned);
       },
-      credit: () => Promise.resolve(),
     };
 
     const published: unknown[] = [];
-    const saved = await new LevelUpOwnedHeroHandler(heroes, ledger, {
+    const saved = await new LevelUpOwnedHeroHandler(heroes, {
       publish: (event: unknown) => {
         published.push(event);
       },
     } as never).execute(new LevelUpOwnedHeroCommand(9, 4));
 
-    expect(levelWhenDebited).toBe(0);
+    expect(fee).toBe(2);
     expect(toOwnedColumns(saved).level).toBe(1);
     expect(published).toEqual([new OwnedHeroLeveled(4, 9, 1, 2)]);
   });
@@ -63,21 +59,35 @@ describe('LevelUpOwnedHeroHandler', () => {
       findById: () => Promise.resolve(hero),
       findByAccountId: () => Promise.resolve(hero),
       save: () => Promise.reject(new Error('save should not run')),
-    };
-    const ledger: Ledger = {
-      debit: () => Promise.reject(new InsufficientBalanceException(4, 2)),
-      credit: () => Promise.resolve(),
+      levelUp: () => Promise.reject(new InsufficientBalanceException(4, 2)),
     };
 
     const published: unknown[] = [];
     await expect(
-      new LevelUpOwnedHeroHandler(heroes, ledger, {
+      new LevelUpOwnedHeroHandler(heroes, {
         publish: (event: unknown) => {
           published.push(event);
         },
       } as never).execute(new LevelUpOwnedHeroCommand(9, 4)),
     ).rejects.toBeInstanceOf(InsufficientBalanceException);
     expect(published).toEqual([]);
+    expect(hero.level).toBe(0);
+  });
+
+  it('refuses to level a hero owned by another account', async () => {
+    const hero = heroAt(0);
+    const heroes: OwnedHeroRepository = {
+      findById: () => Promise.resolve(hero),
+      findByAccountId: () => Promise.resolve(hero),
+      save: () => Promise.reject(new Error('save should not run')),
+      levelUp: () => Promise.reject(new Error('levelUp should not run')),
+    };
+
+    await expect(
+      new LevelUpOwnedHeroHandler(heroes, {
+        publish: () => undefined,
+      } as never).execute(new LevelUpOwnedHeroCommand(9, 8)),
+    ).rejects.toThrow('Forbidden');
     expect(hero.level).toBe(0);
   });
 });

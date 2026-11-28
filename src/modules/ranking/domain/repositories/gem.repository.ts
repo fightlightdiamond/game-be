@@ -4,7 +4,7 @@ export const GEM_REPOSITORY = Symbol('GEM_REPOSITORY');
 
 export interface GemRepository {
   addLevelOne(accountId: number, type: GemType): Promise<void>;
-  levelUp(
+  levelUpGem(
     accountId: number,
     type: GemType,
     level: number,

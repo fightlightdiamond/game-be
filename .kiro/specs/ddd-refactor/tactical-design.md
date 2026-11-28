@@ -84,7 +84,8 @@ One owned hero for one account. The transaction is the insert or the save of tha
 | A new owned hero is level 0 and Elo 1600 | Those are the values written on that insert |
 | No allocated point is negative | The save does not run. The stored points stay as they were |
 | The sum of allocated points does not exceed level | The save does not run. The stored points stay as they were |
-| A failed debit leaves the level unchanged | `levelUp` is not called and the row is not saved |
+| The level-up fee is debited from the account that owns the hero | Another account's hero is refused. The debit does not run and the level stays unchanged |
+| A failed debit leaves the level unchanged | The transaction rolls back. `levelUp` is not called and the row is not saved |
 | A committed level-up has increased the level by exactly 1 | The save writes that level |
 | The hero's Elo number is one side of the pair from the challenge's one `simulate` | A challenge does not save one hero on the new number and leave the other on the old number |
 
@@ -135,7 +136,7 @@ A transaction normally commits one aggregate. These operations still require an 
 |---|---|---|
 | `placeStake` | `HouseMatch` and `Balance`, in one transaction | The stake row exists only together with its debit. A failed debit rolls the insert back |
 | `settle` | `HouseMatch` and each winning `Balance`, in one transaction | The credits and the `Settled` mark commit together |
-| `levelUp` | `Balance` first, then `OwnedHero` | The ledger port commits the debit. The hero is saved only after that debit has succeeded. A failed debit leaves the level unchanged |
+| `levelUp` | `Balance` of the owning account and `OwnedHero`, in one transaction | Another account is refused before the transaction. The fee and the new level commit together. A failed debit leaves the level unchanged |
 | `challenge` | Both `OwnedHero` aggregates and `Challenge`, in one transaction | Both Elo numbers are the pair from one `simulate`, and the challenge row records that same simulation |
 | `levelUpGem` | The spent `Gem` and the next-level `Gem` of that account and type, in one transaction | The spent count drops by `spent`. A gained gem adds one to the next level in that same transaction |
 
@@ -268,7 +269,7 @@ The eleven trait formulas stay in [concepts.md](./concepts.md). `RandomSource` i
 
 | Operation | Kind | Who uses it |
 |---|---|---|
-| `nextElo` | Formula. One new Elo number from the current number, the opponent's number, and an outcome of 0 or 1, with `kFactor` 20 | The `challenge` command applies it to each `OwnedHero`, then saves both roots |
+| `nextElo` | Formula. One new Elo number from the current number, the opponent's number, and an outcome of 0 or 1, with `kFactor` 20 | The `challenge` command applies it to each `OwnedHero`. `record` commits both heroes and the challenge row |
 | `winningPayouts` | Formula. A winning stake is credited `amount × 2` | `HouseMatch.settle` builds the credit list. The repository commits that list |
 | `levelUpGem` | Formula. The spent count and whether the next level is gained | The gem repository commits the two stacks |
 | `droppedType` | Formula. A roll above 5 adds nothing. Otherwise the type is one of the six | `drop` calls the gem repository only when a type is chosen |
@@ -278,7 +279,7 @@ The eleven trait formulas stay in [concepts.md](./concepts.md). `RandomSource` i
 
 ### Repositories
 
-Each method below loads or stores the root named in the heading. The cross-aggregate commits from section 2 stay on the repository of the root that owns the business row, in the same transaction as the balance or the second stack.
+Each method below loads or stores the root named in the heading. The cross-aggregate commits from section 2 stay on the repository of the root that owns the business row, in the same transaction as the other root that commit changes.
 
 #### `HouseMatch`
 
@@ -301,7 +302,8 @@ Statistics and house-match history are queries. They read rows for a screen. The
 |---|---|
 | `findById` | One owned hero |
 | `findByAccountId` | The one owned hero of an account, or none |
-| `save` | `claim`, `allocatePoints`, `levelUp`, and the Elo number written by `challenge` |
+| `save` | `claim` and `allocatePoints` |
+| `levelUp` | The fee and the new level, in one transaction. The caller has already refused another account |
 
 The leaderboard is a query. It reads many owned heroes ordered by Elo and saves nothing.
 
@@ -309,10 +311,8 @@ The leaderboard is a query. It reads many owned heroes ordered by Elo and saves 
 
 | Method | What it commits or loads |
 |---|---|
-| `save` | The record of one `simulate` |
+| `record` | Both `OwnedHero` rows and this root, in one transaction. The Elo numbers and the challenge row are that one `simulate` |
 | `findByOwnedHeroId` | The challenges whose winner or loser is that owned hero |
-
-`challenge` saves both `OwnedHero` rows and this root in one transaction.
 
 #### `Gem`
 
@@ -321,7 +321,7 @@ One stack is one root. `levelUpGem` commits two roots, so the contract is the co
 | Method | What it commits |
 |---|---|
 | `addLevelOne` | One level-1 gem of that type for that account. `drop` calls this only when `droppedType` returns a type |
-| `levelUp` | The spent stack and the next-level stack of that account and type, in one transaction. The caller passes the roll. The method returns whether the next level was gained |
+| `levelUpGem` | The spent stack and the next-level stack of that account and type, in one transaction. The caller passes the roll. The method returns whether the next level was gained |
 
 ### Ports and reads that are not repositories
 
@@ -330,7 +330,7 @@ One stack is one root. `levelUpGem` commits two roots, so the contract is the co
 | `Ledger` | Port | `debit` and `credit` of one `AccountId`. There is no `Balance` repository and no load-then-save of the amount |
 | `GrantedDay` | Port | Claim or release the calendar day of one account. `claim` applies `shouldGrant` |
 | `Clock` | Port | The instant the login grant turns into a calendar day |
-| `Roll` | Port | The integer for `drop` and for `levelUp` |
+| `Roll` | Port | The integer for `drop` and for `levelUpGem` |
 | `RandomSource` | Port | The integer for `simulate` |
 | Catalog read | Read | `findById`, `findByName`, `listAll`, and `getPair`. `getPair` returns two distinct catalog heroes with `status` 1. This is not an aggregate repository. Callers outside the catalog receive `PublishedHero` |
 | `HeroRead` | Read | `story`, `guide`, and `skill` for `GET /heroes`. Those columns are not part of the domain `Hero` |

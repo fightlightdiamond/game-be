@@ -20,7 +20,7 @@ export class LevelUpGemHandler implements ICommandHandler<LevelUpGemCommand> {
   ) {}
 
   async execute(command: LevelUpGemCommand): Promise<{ gained: boolean }> {
-    const result = await this.gems.levelUp(
+    const result = await this.gems.levelUpGem(
       command.accountId,
       command.type,
       command.level,

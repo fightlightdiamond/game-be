@@ -49,9 +49,9 @@ Gems are part of roster. A drop listens to `RewardsPaid`. It is not a rule of th
 
 ### Generic domain
 
-**Ledger** is a generic domain. The concept is `Balance`. The only rule is that a balance never goes negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount only when a balance already exists. The `×2` payout and the level-up fee are rules of the domain that names the amount. The ledger only receives that amount.
+**Ledger** is a generic domain. The concept is `Balance`. A balance never goes negative. `debit` fails when the amount is greater than the balance. `credit` adds an amount only when a balance already exists. The `×2` payout and the level-up fee are rules of the domain that names the amount. The ledger only receives that amount.
 
-The write is one conditional update (`balance = balance ± amount`, and `balance >= amount` on debit).
+The write is one conditional update (`balance = balance ± amount`). Debit also requires `balance >= amount`. Credit also requires `balance IS NOT NULL`.
 
 ### Technical capabilities
 
@@ -128,7 +128,7 @@ Rules:
 
 - One account has one `OwnedHero`, taken by `claim` from the catalog. A second claim is refused.
 - The sum of allocated points does not exceed level. The five stat formulas are in [concepts.md](./concepts.md).
-- Level-up debits `2^(currentLevel + 1)` first. If the debit fails, level stays unchanged. On success, level increases by 1.
+- Level-up debits `2^(currentLevel + 1)` from the account that owns the hero and raises the level by 1 in that same transaction. Another account's hero is refused before the transaction. A failed debit leaves the level unchanged.
 - Challenge calls Combat `simulate` with the computed stats, then updates both Elo numbers with `kFactor` 20 from a starting 1600. It does not touch stakes or the house-match phase.
 
 Outside: the betting window and the `×2` payout.
@@ -141,9 +141,9 @@ Roster also publishes `OwnedHeroClaimed`, `PointsAllocated`, `OwnedHeroLeveled`,
 
 Inside: the money of one `AccountId`, `debit`, `credit`.
 
-The only rule: after every command, the balance is not negative. An insufficient debit is rejected with a ledger error.
+After every command, the balance is not negative, and a credit adds only to a balance that already exists. An insufficient debit is rejected with a ledger error. A credit changes no row when the balance is null.
 
-The write is one conditional update (`balance = balance ± amount`, and `balance >= amount` on debit). Do not load the balance into memory and overwrite the user row. Name, email, and avatar are not fields of the ledger mapper.
+The write is one conditional update (`balance = balance ± amount`, `balance >= amount` on debit, and `balance IS NOT NULL` on credit). Do not load the balance into memory and overwrite the user row. Name, email, and avatar are not fields of the ledger mapper.
 
 ### Account — technical
 
@@ -193,7 +193,7 @@ flowchart LR
 
 **Combat is the upstream of the fight.** House betting and roster conform. Challenge is the roster call that uses this service. The published service is `simulate(Fighter, Fighter) → CombatResult`. Callers pass fighters in and take the result as combat defines it. A trait change is an upstream change. Both sides take that change. Neither edits the fight rules. Combat does not depend on Nest, TypeORM, or Bull.
 
-**The ledger is the upstream of the money.** House betting conforms to `debit` and `credit`. Roster conforms to `debit` on level-up. Account conforms to `credit` when the login grant runs. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the stake row commit together. Level-up and the login grant call the port, because they do not share that transaction. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
+**The ledger is the upstream of the money.** House betting conforms to `debit` and `credit`. Roster conforms to `debit` on level-up. Account conforms to `credit` when the login grant runs. The port offers `debit` and `credit`. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection, so the money and the match row commit together. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. Callers do not translate `InsufficientBalanceException`. A failed debit throws that exception and leaves the stake or the level unchanged. `placeStake` does not import an account exception.
 
 **Account publishes `AccountId`.** It is a number defined in the account context. The ledger port uses that type. Other contexts store the number and do not receive an `Account`. This is not an event stream. The daily login grant is the one call from login into the ledger: create a zero balance when missing, then `credit(100)` if today's grant has not been taken.
 
@@ -227,7 +227,7 @@ Events that leave house betting:
 
 The modules follow this map.
 
-- Ledger `debit` and `credit` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger. A stake transaction calls `debitBalance` and `creditBalance` on its own connection. Level-up and the login grant call the port. A failed debit throws `InsufficientBalanceException`.
+- Ledger `debit` and `credit` write `accounts.balance` only. Account has no balance method. The balance SQL stays in the ledger. A stake transaction and settlement call `debitBalance` and `creditBalance` on their own connection. Level-up calls `debitBalance` on the same connection as the hero save. The login grant calls the port. A failed debit throws `InsufficientBalanceException`.
 - `AccountId` is the number defined by Account. The ledger port uses that type. Other contexts store the number.
 - `HouseMatch` and `Challenge` stay separate. Challenge uses `elo-matches`.
 - A house match keeps the stored result and a public view. `open` writes the stored winner.

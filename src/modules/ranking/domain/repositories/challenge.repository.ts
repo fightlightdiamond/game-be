@@ -4,7 +4,6 @@ import { OwnedHero } from '../owned-hero';
 export const CHALLENGE_REPOSITORY = Symbol('ChallengeRepository');
 
 export interface ChallengeRepository {
-  save(challenge: Challenge): Promise<Challenge>;
   record(
     home: OwnedHero,
     away: OwnedHero,

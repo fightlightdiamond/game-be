@@ -18,7 +18,7 @@ export class TypeOrmGemRepository implements GemRepository {
     );
   }
 
-  async levelUp(
+  async levelUpGem(
     accountId: number,
     type: GemType,
     level: number,

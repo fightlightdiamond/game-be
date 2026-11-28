@@ -16,12 +16,6 @@ export class TypeOrmChallengeRepository implements ChallengeRepository {
     private readonly orm: Repository<ChallengeOrmEntity>,
   ) {}
 
-  async save(challenge: Challenge): Promise<Challenge> {
-    const ormEntity = this.toOrm(challenge);
-    const saved = await this.orm.save(ormEntity);
-    return this.toDomain(saved);
-  }
-
   async record(
     home: OwnedHero,
     away: OwnedHero,
