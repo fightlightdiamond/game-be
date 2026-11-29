@@ -12,7 +12,11 @@ import {
 } from '@nestjs/common';
 
 import { DeadlineExceeded, parseDeadline } from '@bet-herox/deadline';
-import { MatchMissing, StakeNotAllowed } from '@bet-herox/match-stream';
+import {
+  MatchMissing,
+  StakeNotAllowed,
+  StaleToken,
+} from '@bet-herox/match-stream';
 import type { PublicRecord } from '@bet-herox/public-bus';
 import { StakeBusy, StakeShed } from '@bet-herox/stake-pressure';
 
@@ -35,17 +39,37 @@ export class HouseController {
 
   @Post('matches/:id/reveal')
   @HttpCode(HttpStatus.OK)
-  async reveal(@Param('id') id: string): Promise<{ accepted: true }> {
-    await this.matches.reveal(this.requireId(id));
-    return { accepted: true };
+  async reveal(
+    @Param('id') id: string,
+    @Body() body: { token?: number },
+  ): Promise<{ accepted: true }> {
+    try {
+      await this.matches.reveal(
+        this.requireId(id),
+        this.requireToken(body?.token),
+      );
+      return { accepted: true };
+    } catch (error) {
+      this.rethrow(error);
+    }
   }
 
   @Post('matches/:id/settle')
   @HttpCode(HttpStatus.OK)
-  async settle(@Param('id') id: string): Promise<{ settled: boolean }> {
-    const settled = await this.matches.settle(this.requireId(id));
-    await this.publisher.publishPending();
-    return { settled };
+  async settle(
+    @Param('id') id: string,
+    @Body() body: { token?: number },
+  ): Promise<{ settled: boolean }> {
+    try {
+      const settled = await this.matches.settle(
+        this.requireId(id),
+        this.requireToken(body?.token),
+      );
+      await this.publisher.publishPending();
+      return { settled };
+    } catch (error) {
+      this.rethrow(error);
+    }
   }
 
   @Get('matches/current')
@@ -169,6 +193,13 @@ export class HouseController {
     return { accepted: true };
   }
 
+  private requireToken(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+      throw new HttpException({ error: 'stale' }, HttpStatus.CONFLICT);
+    }
+    return value;
+  }
+
   private requireId(value: string): number {
     const id = Number(value);
     if (!Number.isInteger(id) || id <= 0) {
@@ -178,6 +209,9 @@ export class HouseController {
   }
 
   private rethrow(error: unknown): never {
+    if (error instanceof StaleToken) {
+      throw new HttpException({ error: 'stale' }, HttpStatus.CONFLICT);
+    }
     if (error instanceof StakeNotAllowed) {
       throw new HttpException(
         { error: 'refused', message: error.message },

@@ -3,6 +3,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 
 import {
   decide,
+  grantLease,
   MatchCommand,
   MatchDecision,
   MatchSnapshot,
@@ -10,9 +11,13 @@ import {
   StoredMatchEvent,
   toPublic,
 } from '@bet-herox/match-stream';
-import type { SagaRow, SagaState } from '@bet-herox/match-stream';
+import type { LeaseGrant, SagaRow, SagaState } from '@bet-herox/match-stream';
 
-type SnapshotRow = { match_id: number; payload: unknown };
+type SnapshotRow = {
+  fencing_token?: number;
+  match_id: number;
+  payload: unknown;
+};
 
 @Injectable()
 export class MatchStore {
@@ -63,10 +68,42 @@ export class MatchStore {
 
   async load(matchId: number): Promise<MatchSnapshot | null> {
     const rows: SnapshotRow[] = await this.dataSource.query(
-      'SELECT match_id, payload FROM match_snapshots WHERE match_id = ?',
+      'SELECT match_id, payload, fencing_token FROM match_snapshots WHERE match_id = ?',
       [matchId],
     );
-    return rows[0] ? parseSnapshot(rows[0].payload) : null;
+    return rows[0] ? parseSnapshot(rows[0]) : null;
+  }
+
+  async grantClock(holder: string): Promise<LeaseGrant> {
+    return this.locked('clock-lease', async (runner) => {
+      await runner.query(
+        `INSERT INTO clock_lease (id, token, holder, until_ms)
+         VALUES (1, 0, '', 0)
+         ON DUPLICATE KEY UPDATE id = id`,
+      );
+      const rows: Array<{ holder: string; token: number; until_ms: number }> =
+        await runner.query(
+          'SELECT token, holder, until_ms FROM clock_lease WHERE id = 1 FOR UPDATE',
+        );
+      const current = rows[0];
+      const grant = grantLease(
+        {
+          holder: String(current.holder),
+          token: Number(current.token),
+          until: Number(current.until_ms),
+        },
+        holder,
+        Date.now(),
+      );
+      if (grant.status !== 'held') {
+        return grant;
+      }
+      await runner.query(
+        'UPDATE clock_lease SET token = ?, holder = ?, until_ms = ? WHERE id = 1',
+        [grant.row.token, grant.row.holder, grant.row.until],
+      );
+      return grant;
+    });
   }
 
   async current(): Promise<ReturnType<typeof toPublic> | null> {
@@ -78,7 +115,7 @@ export class MatchStore {
     if (!rows[0]) {
       return null;
     }
-    return toPublic(Number(rows[0].match_id), parseSnapshot(rows[0].payload));
+    return toPublic(Number(rows[0].match_id), parseSnapshot(rows[0]));
   }
 
   async find(matchId: number): Promise<ReturnType<typeof toPublic> | null> {
@@ -97,7 +134,7 @@ export class MatchStore {
       'SELECT match_id, payload FROM match_snapshots ORDER BY match_id',
     );
     return rows.map((row) => {
-      const snapshot = parseSnapshot(row.payload);
+      const snapshot = parseSnapshot(row);
       return {
         fighters: snapshot.fighters,
         loserId: snapshot.loserId,
@@ -254,7 +291,7 @@ export class MatchStore {
     }
     return {
       matchId: Number(rows[0].match_id),
-      snapshot: parseSnapshot(rows[0].payload),
+      snapshot: parseSnapshot(rows[0]),
     };
   }
 
@@ -263,10 +300,10 @@ export class MatchStore {
     matchId: number,
   ): Promise<MatchSnapshot | null> {
     const rows: SnapshotRow[] = await runner.query(
-      'SELECT match_id, payload FROM match_snapshots WHERE match_id = ? FOR UPDATE',
+      'SELECT match_id, payload, fencing_token FROM match_snapshots WHERE match_id = ? FOR UPDATE',
       [matchId],
     );
-    return rows[0] ? parseSnapshot(rows[0].payload) : null;
+    return rows[0] ? parseSnapshot(rows[0]) : null;
   }
 
   private async persist(
@@ -287,14 +324,15 @@ export class MatchStore {
       ],
     );
     await runner.query(
-      `INSERT INTO match_snapshots (match_id, version, phase, payload)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE version = VALUES(version), phase = VALUES(phase), payload = VALUES(payload)`,
+      `INSERT INTO match_snapshots (match_id, version, phase, payload, fencing_token)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE version = VALUES(version), phase = VALUES(phase), payload = VALUES(payload), fencing_token = VALUES(fencing_token)`,
       [
         matchId,
         decision.snapshot.version,
         decision.snapshot.phase,
         JSON.stringify(decision.snapshot),
+        decision.snapshot.fencingToken,
       ],
     );
     if (decision.publicMessage) {
@@ -373,8 +411,16 @@ function insertedId(result: unknown): number {
   return id;
 }
 
-function parseSnapshot(value: unknown): MatchSnapshot {
-  return parseJson(value) as MatchSnapshot;
+function parseSnapshot(row: {
+  fencing_token?: number;
+  payload: unknown;
+}): MatchSnapshot {
+  const snapshot = parseJson(row.payload) as MatchSnapshot;
+  const stored = Number(row.fencing_token);
+  snapshot.fencingToken = Number.isInteger(stored)
+    ? stored
+    : Number(snapshot.fencingToken) || 0;
+  return snapshot;
 }
 
 function parseJson(value: unknown): unknown {

@@ -68,6 +68,7 @@ describe('match stream', () => {
     const revealed = decide(opened.snapshot, {
       expectedVersion: opened.snapshot.version,
       matchId: 7,
+      token: 1,
       type: 'reveal',
     });
     if (revealed.kind !== 'append') {
@@ -87,6 +88,7 @@ describe('match stream', () => {
       decide(revealed.snapshot, {
         expectedVersion: revealed.snapshot.version,
         matchId: 7,
+        token: 1,
         type: 'reveal',
       }),
     ).toEqual({ kind: 'unchanged' });
@@ -105,11 +107,13 @@ describe('match stream', () => {
     snapshot = append(snapshot, {
       expectedVersion: snapshot.version,
       matchId: 7,
+      token: 1,
       type: 'reveal',
     });
     const settled = decide(snapshot, {
       expectedVersion: snapshot.version,
       matchId: 7,
+      token: 1,
       type: 'settle',
     });
     if (settled.kind !== 'append') {
@@ -127,7 +131,49 @@ describe('match stream', () => {
       decide(settled.snapshot, {
         expectedVersion: settled.snapshot.version,
         matchId: 7,
+        token: 1,
         type: 'settle',
+      }),
+    ).toEqual({ kind: 'unchanged' });
+  });
+
+  it('rejects a clock token older than the one stored with the phase', () => {
+    const opened = append(null, openCommand(false));
+    const revealed = decide(opened, {
+      expectedVersion: opened.version,
+      matchId: 7,
+      token: 11,
+      type: 'reveal',
+    });
+    if (revealed.kind !== 'append') {
+      throw new Error('expected append');
+    }
+
+    expect(revealed.snapshot.phase).toBe('Revealed');
+    expect(revealed.snapshot.fencingToken).toBe(11);
+    expect(
+      decide(revealed.snapshot, {
+        expectedVersion: revealed.snapshot.version,
+        matchId: 7,
+        token: 10,
+        type: 'reveal',
+      }),
+    ).toMatchObject({ kind: 'refuse', reason: 'stale' });
+    expect(
+      decide(revealed.snapshot, {
+        expectedVersion: revealed.snapshot.version,
+        matchId: 7,
+        token: 10,
+        type: 'settle',
+      }),
+    ).toMatchObject({ kind: 'refuse', reason: 'stale' });
+    expect(revealed.snapshot.phase).toBe('Revealed');
+    expect(
+      decide(revealed.snapshot, {
+        expectedVersion: revealed.snapshot.version,
+        matchId: 7,
+        token: 11,
+        type: 'reveal',
       }),
     ).toEqual({ kind: 'unchanged' });
   });
@@ -145,7 +191,7 @@ describe('match stream', () => {
         matchId: 7,
         type: 'stake',
       },
-      { expectedVersion: 2, matchId: 7, type: 'reveal' },
+      { expectedVersion: 2, matchId: 7, token: 1, type: 'reveal' },
     ];
     for (const command of commands) {
       const decision = decide(snapshot, command);
@@ -291,6 +337,7 @@ class Book {
 
   private snapshot(): MatchSnapshot {
     return {
+      fencingToken: 0,
       fighters,
       loserId: 4,
       openedAt: '1000',

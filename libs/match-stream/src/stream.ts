@@ -20,6 +20,7 @@ export type PaidStake = {
 };
 
 export type MatchSnapshot = {
+  fencingToken: number;
   fighters: FighterCard[];
   loserId: number;
   openedAt: string;
@@ -68,6 +69,7 @@ export type MatchCommand =
   | {
       expectedVersion: number;
       matchId: number;
+      token: number;
       type: 'reveal' | 'settle';
     }
   | {
@@ -82,7 +84,13 @@ export type MatchCommand =
       winnerId: number;
     };
 
-export type MatchRefusal = 'closed' | 'missing' | 'stake' | 'version';
+export type MatchRefusal = 'closed' | 'missing' | 'stake' | 'stale' | 'version';
+
+export class StaleToken extends Error {
+  constructor() {
+    super('Clock token is stale');
+  }
+}
 
 export type MatchDecision =
   | {
@@ -128,6 +136,7 @@ export function decide(
       return { kind: 'unchanged' };
     }
     const opened: MatchSnapshot = {
+      fencingToken: 0,
       fighters: command.fighters,
       loserId: command.loserId,
       openedAt: command.openedAt,
@@ -205,18 +214,34 @@ export function decide(
       snapshot: { ...snapshot, stakes, version: snapshot.version + 1 },
     };
   }
+  if (
+    !Number.isInteger(command.token) ||
+    command.token < 1 ||
+    command.token < snapshot.fencingToken
+  ) {
+    return {
+      kind: 'refuse',
+      message: 'Clock token is stale',
+      reason: 'stale',
+    };
+  }
   if (command.type === 'reveal') {
     if (snapshot.phase !== 'Open') {
       return { kind: 'unchanged' };
     }
     const next = {
       ...snapshot,
+      fencingToken: command.token,
       phase: 'Revealed' as const,
       version: snapshot.version + 1,
     };
     return {
       kind: 'append',
-      event: { payload: {}, type: 'FightRevealed', version: next.version },
+      event: {
+        payload: { token: command.token },
+        type: 'FightRevealed',
+        version: next.version,
+      },
       publicMessage: {
         kind: 'FightRevealed',
         body: {
@@ -242,13 +267,14 @@ export function decide(
   const payouts = winningPayouts(snapshot);
   const next = {
     ...snapshot,
+    fencingToken: command.token,
     phase: 'Settled' as const,
     version: snapshot.version + 1,
   };
   return {
     kind: 'append',
     event: {
-      payload: { payouts },
+      payload: { payouts, token: command.token },
       type: 'RewardsPaid',
       version: next.version,
     },
@@ -293,6 +319,7 @@ export function fold(events: StoredMatchEvent[]): MatchSnapshot | null {
   for (const event of ordered) {
     if (event.type === 'BettingOpened') {
       snapshot = {
+        fencingToken: 0,
         fighters: event.payload.fighters as FighterCard[],
         loserId: Number(event.payload.loserId),
         openedAt: String(event.payload.openedAt),
@@ -324,10 +351,20 @@ export function fold(events: StoredMatchEvent[]): MatchSnapshot | null {
       continue;
     }
     if (event.type === 'FightRevealed') {
-      snapshot = { ...snapshot, phase: 'Revealed', version: event.version };
+      snapshot = {
+        ...snapshot,
+        fencingToken: Number(event.payload.token ?? snapshot.fencingToken),
+        phase: 'Revealed',
+        version: event.version,
+      };
       continue;
     }
-    snapshot = { ...snapshot, phase: 'Settled', version: event.version };
+    snapshot = {
+      ...snapshot,
+      fencingToken: Number(event.payload.token ?? snapshot.fencingToken),
+      phase: 'Settled',
+      version: event.version,
+    };
   }
   return snapshot;
 }

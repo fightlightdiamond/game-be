@@ -32,6 +32,13 @@ const STATEMENTS = [
     disposition varchar(16) NOT NULL DEFAULT 'pending',
     PRIMARY KEY (id)
   )`,
+  `CREATE TABLE IF NOT EXISTS clock_lease (
+    id tinyint NOT NULL,
+    token int NOT NULL,
+    holder varchar(64) NOT NULL,
+    until_ms bigint NOT NULL,
+    PRIMARY KEY (id)
+  )`,
   `CREATE TABLE IF NOT EXISTS stake_sagas (
     id int NOT NULL AUTO_INCREMENT,
     match_id int NOT NULL,
@@ -48,6 +55,10 @@ const STATEMENTS = [
     PRIMARY KEY (id),
     UNIQUE KEY one_open_stake (active_key)
   )`,
+];
+
+const ADDED_COLUMNS = [
+  'ALTER TABLE match_snapshots ADD COLUMN fencing_token int NOT NULL DEFAULT 0',
 ];
 
 const OUTBOX_COLUMNS = [
@@ -75,7 +86,12 @@ export async function ensureMatchTables(
     for (const statement of STATEMENTS) {
       await connection.query(statement);
     }
-    for (const statement of OUTBOX_COLUMNS) {
+    await connection.query(
+      `INSERT INTO clock_lease (id, token, holder, until_ms)
+       VALUES (1, 0, '', 0)
+       ON DUPLICATE KEY UPDATE id = id`,
+    );
+    for (const statement of [...ADDED_COLUMNS, ...OUTBOX_COLUMNS]) {
       try {
         await connection.query(statement);
       } catch (error) {

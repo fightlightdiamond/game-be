@@ -6,6 +6,7 @@ import {
   resumeStake,
   runPlaceStake,
   StakeNotAllowed,
+  StaleToken,
   statisticsFromOpened,
 } from '@bet-herox/match-stream';
 import type { SagaRow, StakeSagaPorts } from '@bet-herox/match-stream';
@@ -66,22 +67,34 @@ export class HouseMatches {
     return { created: opened.created, view: opened.view };
   }
 
-  async reveal(matchId: number): Promise<void> {
-    await this.store.apply(matchId, {
-      expectedVersion: 0,
-      matchId,
-      type: 'reveal',
-    });
+  async grantClock(holder: string): ReturnType<MatchStore['grantClock']> {
+    return this.store.grantClock(holder);
   }
 
-  async settle(matchId: number): Promise<boolean> {
+  async reveal(matchId: number, token: number): Promise<void> {
     const decision = await this.store.apply(matchId, {
       expectedVersion: 0,
       matchId,
+      token,
+      type: 'reveal',
+    });
+    if (decision.kind === 'refuse' && decision.reason === 'stale') {
+      throw new StaleToken();
+    }
+  }
+
+  async settle(matchId: number, token: number): Promise<boolean> {
+    const decision = await this.store.apply(matchId, {
+      expectedVersion: 0,
+      matchId,
+      token,
       type: 'settle',
     });
     if (decision.kind === 'unchanged') {
       return false;
+    }
+    if (decision.kind === 'refuse' && decision.reason === 'stale') {
+      throw new StaleToken();
     }
     if (decision.kind === 'refuse') {
       throw new Error(decision.message);
