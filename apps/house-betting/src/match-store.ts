@@ -183,35 +183,23 @@ export class MatchStore {
     );
   }
 
-  async unpublishedRewards(): Promise<
+  async unpublished(): Promise<
     Array<{
       id: number;
-      payload: {
-        matchId: number;
-        payouts: Array<{
-          accountId: number;
-          payout: number;
-          stakeAmount: number;
-        }>;
-      };
+      kind: PublicMessage['kind'];
+      payload: Record<string, unknown>;
     }>
   > {
-    const rows: Array<{ id: number; payload: unknown }> =
+    const rows: Array<{ id: number; kind: string; payload: unknown }> =
       await this.dataSource.query(
-        `SELECT id, payload FROM public_outbox
-         WHERE kind = 'RewardsPaid' AND published_at IS NULL
+        `SELECT id, kind, payload FROM public_outbox
+         WHERE published_at IS NULL
          ORDER BY id`,
       );
     return rows.map((row) => ({
       id: Number(row.id),
-      payload: parseJson(row.payload) as {
-        matchId: number;
-        payouts: Array<{
-          accountId: number;
-          payout: number;
-          stakeAmount: number;
-        }>;
-      },
+      kind: row.kind as PublicMessage['kind'],
+      payload: parseJson(row.payload) as Record<string, unknown>,
     }));
   }
 

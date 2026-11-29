@@ -6,9 +6,11 @@ import { ensureDatabase } from '@bet-herox/service-host';
 
 import { AppModule } from './app.module';
 import { database, port, serviceName } from './database';
+import { ensureEmittedTables } from './emitted-tables';
 
 async function bootstrap(): Promise<void> {
   await ensureDatabase(database);
+  await ensureEmittedTables(database);
   const app = await NestFactory.create(AppModule);
   await app.listen(port);
   console.log(`${serviceName} listening on ${port}`);

@@ -3,12 +3,15 @@ import { Module } from '@nestjs/common';
 import { ServiceHostModule } from '@bet-herox/service-host';
 
 import { database, serviceName } from './database';
+import { EmittedStore } from './emitted-store';
+import { EventsController } from './events.controller';
+import { GameGateway } from './game.gateway';
 import { PublicEventConsumer } from './public-event.consumer';
 import { SocketsController } from './sockets.controller';
 
 @Module({
   imports: [ServiceHostModule.forRoot(serviceName, database)],
-  controllers: [SocketsController],
-  providers: [PublicEventConsumer],
+  controllers: [SocketsController, EventsController],
+  providers: [EmittedStore, GameGateway, PublicEventConsumer],
 })
 export class AppModule {}

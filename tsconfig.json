@@ -20,6 +20,7 @@
     "paths": {
       "@bet-herox/contracts": ["libs/contracts/src/index.ts"],
       "@bet-herox/ledger-stream": ["libs/ledger-stream/src/stream.ts"],
+      "@bet-herox/login-grant": ["libs/login-grant/src/grant.ts"],
       "@bet-herox/match-stream": ["libs/match-stream/src/index.ts"],
       "@bet-herox/roster-level": ["libs/roster-level/src/index.ts"],
       "@bet-herox/service-host": ["libs/service-host/src/index.ts"]

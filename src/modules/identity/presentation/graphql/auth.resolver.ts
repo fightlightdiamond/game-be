@@ -1,14 +1,19 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { CommandBus } from '@nestjs/cqrs';
-import { LoginCommand } from '../../application/commands/login/login.command';
-import { RegisterAccountCommand } from '../../application/commands/register-account/register-account.command';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+
+import { AccountClient } from '../../../account-client/account-client';
 
 @Resolver('Auth')
 export class AuthResolver {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly accounts: AccountClient,
+    private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Query(() => String)
-  hello() {
+  hello(): string {
     return 'Hello world';
   }
 
@@ -17,10 +22,18 @@ export class AuthResolver {
     @Args('email') email: string,
     @Args('password') password: string,
   ): Promise<string> {
-    const result = await this.commandBus.execute(
-      new LoginCommand(email, password),
+    const account = await this.accounts.signIn(email, password);
+    const token = await this.jwtService.signAsync(
+      {
+        user: {
+          id: account.id,
+          email: account.email,
+          role: account.role,
+        },
+      },
+      { secret: this.config.get<string>('JWT_SECRET') },
     );
-    return result.token;
+    return token;
   }
 
   @Mutation(() => String, { nullable: true })
@@ -28,7 +41,7 @@ export class AuthResolver {
     @Args('email') email: string,
     @Args('password') password: string,
   ): Promise<string> {
-    await this.commandBus.execute(new RegisterAccountCommand(email, password));
+    await this.accounts.register(email, password);
     return 'registered';
   }
 }

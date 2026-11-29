@@ -6,7 +6,8 @@ import {
   Request,
   UseGuards,
 } from '@nestjs/common';
-import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -14,32 +15,41 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { RegisterAccountCommand } from '../../application/commands/register-account/register-account.command';
-import { LoginCommand } from '../../application/commands/login/login.command';
-import { GetAccountQuery } from '../../application/queries/get-account/get-account.query';
+
+import { AccountClient } from '../../../account-client/account-client';
 import { JwtGuard } from '../../infrastructure/auth/jwt.guard';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly commandBus: CommandBus,
-    private readonly queryBus: QueryBus,
+    private readonly accounts: AccountClient,
+    private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   @Post('sign-up')
   @ApiCreatedResponse({ description: 'User registered successfully.' })
   async register(@Body() body: { email: string; password: string }) {
-    return this.commandBus.execute(
-      new RegisterAccountCommand(body.email, body.password),
-    );
+    return this.accounts.register(body.email, body.password);
   }
 
   @Post('sign-in')
   @ApiOperation({ summary: 'Login' })
   @ApiResponse({ status: 200, description: 'Login successfully.' })
   async login(@Body() body: { email: string; password: string }) {
-    return this.commandBus.execute(new LoginCommand(body.email, body.password));
+    const account = await this.accounts.signIn(body.email, body.password);
+    const token = await this.jwtService.signAsync(
+      {
+        user: {
+          id: account.id,
+          email: account.email,
+          role: account.role,
+        },
+      },
+      { secret: this.config.get<string>('JWT_SECRET') },
+    );
+    return { token };
   }
 
   @UseGuards(JwtGuard)
@@ -48,6 +58,6 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Profile successfully.' })
   @Get('profile')
   async getProfile(@Request() req) {
-    return this.queryBus.execute(new GetAccountQuery(req.user.id));
+    return this.accounts.profile(req.user.id);
   }
 }
