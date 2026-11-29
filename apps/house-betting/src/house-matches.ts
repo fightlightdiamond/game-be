@@ -9,6 +9,11 @@ import {
   statisticsFromOpened,
 } from '@bet-herox/match-stream';
 import type { SagaRow, StakeSagaPorts } from '@bet-herox/match-stream';
+import {
+  outcomeOf,
+  StakePressure,
+  type StakeOutcome,
+} from '@bet-herox/stake-pressure';
 
 import { CatalogClient } from './catalog-client';
 import { CombatEngine } from './combat/combat-engine';
@@ -25,6 +30,8 @@ export class HouseMatches {
     new MathRandomSource(),
   );
 
+  private readonly pressure = new StakePressure();
+
   private onCreated: (matchId: number) => Promise<void> = () =>
     Promise.resolve();
 
@@ -36,6 +43,10 @@ export class HouseMatches {
 
   bindCreated(handler: (matchId: number) => Promise<void>): void {
     this.onCreated = handler;
+  }
+
+  meter(): ReturnType<StakePressure['meter']> {
+    return this.pressure.meter();
   }
 
   async open(): Promise<{ created: boolean; view: Record<string, unknown> }> {
@@ -95,10 +106,23 @@ export class HouseMatches {
         if (error instanceof StakeNotAllowed || error instanceof MatchMissing) {
           continue;
         }
-        const ledgerError = error as { reason?: string };
+        const ledgerError = error as {
+          name?: string;
+          reason?: string;
+          status?: number;
+        };
         if (
           ledgerError.reason === 'insufficient' ||
           ledgerError.reason === 'missing'
+        ) {
+          continue;
+        }
+        if (
+          ledgerError.name === 'AbortError' ||
+          ledgerError.name === 'FetchError' ||
+          ledgerError.name === 'TimeoutError' ||
+          ledgerError.name === 'TypeError' ||
+          ledgerError.status === 503
         ) {
           continue;
         }
@@ -137,6 +161,8 @@ export class HouseMatches {
   }
 
   private ports(deadline: number | null): StakeSagaPorts {
+    let debitOutcome: StakeOutcome | null = null;
+    let startedAt = 0;
     return {
       appendStake: async (row) => {
         const decision = await this.store.apply(row.matchId, {
@@ -163,10 +189,24 @@ export class HouseMatches {
         }
         return { factPresent: false, outcome: 'refused' };
       },
+      begin: () => {
+        this.pressure.admit();
+        startedAt = Date.now();
+      },
       credit: (accountId, amount, idempotencyKey) =>
         this.ledger.credit(accountId, amount, idempotencyKey),
-      debit: (accountId, amount, idempotencyKey) =>
-        this.ledger.debit(accountId, amount, idempotencyKey, deadline),
+      debit: async (accountId, amount, idempotencyKey) => {
+        try {
+          await this.ledger.debit(accountId, amount, idempotencyKey, deadline);
+          debitOutcome = 'reached';
+        } catch (error) {
+          debitOutcome = outcomeOf(error);
+          throw error;
+        }
+      },
+      end: () => {
+        this.pressure.finish(debitOutcome ?? 'local', startedAt);
+      },
       insertStarted: (row) => this.store.insertSaga(row),
       mark: (matchId, accountId, state) =>
         this.store.mark(matchId, accountId, state),

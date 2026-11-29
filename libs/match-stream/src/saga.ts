@@ -31,6 +31,8 @@ export interface StakeSagaPorts {
   mark(matchId: number, accountId: number, state: SagaState): Promise<void>;
   readMatch(matchId: number): Promise<MatchSnapshot | null>;
   readSaga(matchId: number, accountId: number): Promise<SagaRow | null>;
+  begin?(): void;
+  end?(error?: unknown): void;
 }
 
 export class MatchMissing extends Error {
@@ -103,25 +105,33 @@ export async function runPlaceStake(
   if (reason) {
     throw new StakeNotAllowed(reason);
   }
-  const inserted = await ports.insertStarted(input);
-  if (inserted === 'exists') {
-    const existing = await ports.readSaga(input.matchId, input.accountId);
+  ports.begin?.();
+  try {
+    const inserted = await ports.insertStarted(input);
+    if (inserted === 'exists') {
+      const existing = await ports.readSaga(input.matchId, input.accountId);
+      ports.end?.();
+      return {
+        accountId: existing.accountId,
+        amount: existing.amount,
+        heroId: existing.heroId,
+        matchId: existing.matchId,
+      };
+    }
+    await resumeStake(ports, { ...input, state: 'Started' });
+    const row = await ports.readSaga(input.matchId, input.accountId);
+    if (row.state === 'Compensated') {
+      throw new StakeNotAllowed('A stake is accepted only while Open');
+    }
+    ports.end?.();
     return {
-      accountId: existing.accountId,
-      amount: existing.amount,
-      heroId: existing.heroId,
-      matchId: existing.matchId,
+      accountId: row.accountId,
+      amount: row.amount,
+      heroId: row.heroId,
+      matchId: row.matchId,
     };
+  } catch (error) {
+    ports.end?.(error);
+    throw error;
   }
-  await resumeStake(ports, { ...input, state: 'Started' });
-  const row = await ports.readSaga(input.matchId, input.accountId);
-  if (row.state === 'Compensated') {
-    throw new StakeNotAllowed('A stake is accepted only while Open');
-  }
-  return {
-    accountId: row.accountId,
-    amount: row.amount,
-    heroId: row.heroId,
-    matchId: row.matchId,
-  };
 }

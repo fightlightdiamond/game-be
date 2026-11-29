@@ -25,7 +25,8 @@
       "@bet-herox/match-stream": ["libs/match-stream/src/index.ts"],
       "@bet-herox/public-bus": ["libs/public-bus/src/bus.ts"],
       "@bet-herox/roster-level": ["libs/roster-level/src/index.ts"],
-      "@bet-herox/service-host": ["libs/service-host/src/index.ts"]
+      "@bet-herox/service-host": ["libs/service-host/src/index.ts"],
+      "@bet-herox/stake-pressure": ["libs/stake-pressure/src/pressure.ts"]
     }
   },
   "exclude": ["apps", "libs", "dist", "node_modules"]

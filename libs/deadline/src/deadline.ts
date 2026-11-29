@@ -3,7 +3,7 @@ export const CLIENT_BUDGET_MS = 2000;
 export const MIN_CALL_MS = 50;
 
 export class DeadlineExceeded extends Error {
-  constructor() {
+  constructor(readonly phase: 'aborted' | 'answered' | 'before' = 'before') {
     super('Deadline exceeded');
   }
 }

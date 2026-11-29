@@ -14,6 +14,7 @@ import {
 import { DeadlineExceeded, parseDeadline } from '@bet-herox/deadline';
 import { MatchMissing, StakeNotAllowed } from '@bet-herox/match-stream';
 import type { PublicRecord } from '@bet-herox/public-bus';
+import { StakeBusy, StakeShed } from '@bet-herox/stake-pressure';
 
 import { HouseMatches } from './house-matches';
 import { LedgerCall } from './ledger-client';
@@ -121,8 +122,25 @@ export class HouseController {
           HttpStatus.GATEWAY_TIMEOUT,
         );
       }
+      if (error instanceof StakeBusy) {
+        throw new HttpException(
+          { error: 'busy' },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      if (error instanceof StakeShed) {
+        throw new HttpException(
+          { error: 'shed' },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
       this.rethrow(error);
     }
+  }
+
+  @Get('stakes/meter')
+  meter(): ReturnType<HouseMatches['meter']> {
+    return this.matches.meter();
   }
 
   @Get('stakes')

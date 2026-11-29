@@ -104,6 +104,15 @@ export class HouseBettingClient {
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
+    if (
+      status === 503 &&
+      (payload?.error === 'busy' || payload?.error === 'shed')
+    ) {
+      throw new HttpException(
+        { error: payload.error },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
     if (payload?.error === 'refused') {
       throw new StakeRefusedException(payload.message ?? 'Stake refused');
     }

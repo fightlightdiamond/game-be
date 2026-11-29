@@ -78,7 +78,7 @@ export class LedgerClient {
       });
     } catch (error) {
       if (deadline !== null && isAbort(error)) {
-        throw new DeadlineExceeded();
+        throw new DeadlineExceeded('aborted');
       }
       throw error;
     } finally {
@@ -91,7 +91,7 @@ export class LedgerClient {
     }
     const payload = await readBody(response);
     if (payload.error === 'deadline') {
-      throw new DeadlineExceeded();
+      throw new DeadlineExceeded('answered');
     }
     if (payload.error === 'insufficient' || payload.error === 'missing') {
       throw new LedgerCall(payload.error, payload);

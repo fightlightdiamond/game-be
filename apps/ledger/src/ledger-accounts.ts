@@ -14,6 +14,7 @@ import {
   PublicRecord,
   rewardPayouts,
 } from '@bet-herox/public-bus';
+import { CreditPool } from '@bet-herox/stake-pressure';
 
 import { database } from './database';
 
@@ -31,6 +32,8 @@ export class CommandRefused extends Error {
 
 @Injectable()
 export class LedgerAccounts {
+  private readonly rewardCredits = new CreditPool();
+
   constructor(private readonly dataSource: DataSource) {}
 
   async openIfMissing(
@@ -65,12 +68,17 @@ export class LedgerAccounts {
       throw new InvalidPublicRecord();
     }
     for (const payout of payouts) {
-      await this.applyOutboxCredit(
-        record.outboxId,
-        payout.accountId,
-        payout.amount,
-        `payout:${payout.matchId}:${payout.accountId}`,
-      );
+      this.rewardCredits.admit();
+      try {
+        await this.applyOutboxCredit(
+          record.outboxId,
+          payout.accountId,
+          payout.amount,
+          `payout:${payout.matchId}:${payout.accountId}`,
+        );
+      } finally {
+        this.rewardCredits.finish();
+      }
     }
   }
 
