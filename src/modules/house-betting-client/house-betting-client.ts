@@ -1,16 +1,13 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
-import {
-  InsufficientBalanceException,
-  MissingBalanceException,
-} from '../ledger/domain/insufficient-balance.exception';
-import { StakeRefusedException } from '../betting/domain/exceptions/stake-refused.exception';
+import { internalHeaders, newTraceId } from '../internal-call';
 
 type RefusalBody = {
   accountId?: number;
   amount?: number;
   error?: string;
   message?: string;
+  traceId?: string;
 };
 
 @Injectable()
@@ -44,7 +41,7 @@ export class HouseBettingClient {
     if (status === 404) {
       return false;
     }
-    throw new Error(`House betting /matches/id/${matchId} returned ${status}`);
+    throw new HttpException({ error: 'upstream' }, HttpStatus.BAD_GATEWAY);
   }
 
   async placeStake(
@@ -52,6 +49,7 @@ export class HouseBettingClient {
     matchId: number,
     heroId: number,
     amount: number,
+    traceId: string = newTraceId(),
   ): Promise<unknown> {
     const deadline = Date.now() + 2000;
     const controller = new AbortController();
@@ -60,10 +58,13 @@ export class HouseBettingClient {
     try {
       response = await fetch(`${this.origin}/stakes`, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-deadline': String(deadline),
-        },
+        headers: internalHeaders(
+          {
+            'content-type': 'application/json',
+            'x-deadline': String(deadline),
+          },
+          traceId,
+        ),
         body: JSON.stringify({
           accountId,
           amount,
@@ -76,7 +77,7 @@ export class HouseBettingClient {
       const name = (error as { name?: string }).name;
       if (name === 'AbortError' || name === 'TimeoutError') {
         throw new HttpException(
-          { error: 'deadline' },
+          { error: 'deadline', traceId },
           HttpStatus.GATEWAY_TIMEOUT,
         );
       }
@@ -97,10 +98,11 @@ export class HouseBettingClient {
     if (status === 200) {
       return body;
     }
-    const payload = body as RefusalBody;
+    const payload = (body ?? {}) as RefusalBody;
+    const traced = { ...payload, traceId: payload.traceId ?? traceId };
     if (status === 504 && payload?.error === 'deadline') {
       throw new HttpException(
-        { error: 'deadline' },
+        { error: 'deadline', traceId: traced.traceId },
         HttpStatus.GATEWAY_TIMEOUT,
       );
     }
@@ -109,21 +111,24 @@ export class HouseBettingClient {
       (payload?.error === 'busy' || payload?.error === 'shed')
     ) {
       throw new HttpException(
-        { error: payload.error },
+        { error: payload.error, traceId: traced.traceId },
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
     if (payload?.error === 'refused') {
-      throw new StakeRefusedException(payload.message ?? 'Stake refused');
-    }
-    if (payload?.error === 'insufficient') {
-      throw new InsufficientBalanceException(
-        Number(payload.accountId),
-        Number(payload.amount),
+      throw new HttpException(
+        { error: 'refused', message: payload.message, traceId: traced.traceId },
+        HttpStatus.CONFLICT,
       );
     }
-    if (payload?.error === 'missing' && status === 404 && payload.accountId) {
-      throw new MissingBalanceException(Number(payload.accountId));
+    if (payload?.error === 'insufficient') {
+      throw new HttpException(traced, HttpStatus.CONFLICT);
+    }
+    if (status === 409) {
+      throw new HttpException(traced, HttpStatus.CONFLICT);
+    }
+    if (payload?.error === 'missing' && status === 404) {
+      throw new HttpException(traced, HttpStatus.NOT_FOUND);
     }
     if (status === 404) {
       throw new HttpException(
@@ -137,7 +142,7 @@ export class HouseBettingClient {
   private async ok(path: string): Promise<unknown> {
     const { body, status } = await this.request(path);
     if (status !== 200) {
-      throw new Error(`House betting ${path} returned ${status}`);
+      throw new HttpException({ error: 'upstream' }, HttpStatus.BAD_GATEWAY);
     }
     return body;
   }
@@ -148,7 +153,9 @@ export class HouseBettingClient {
   ): Promise<{ body: unknown; status: number }> {
     const response = await fetch(`${this.origin}${path}`, {
       method: body ? 'POST' : 'GET',
-      headers: body ? { 'content-type': 'application/json' } : undefined,
+      headers: internalHeaders(
+        body ? { 'content-type': 'application/json' } : {},
+      ),
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();

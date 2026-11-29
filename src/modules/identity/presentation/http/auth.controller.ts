@@ -11,13 +11,19 @@ import { JwtService } from '@nestjs/jwt';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
+import { AccountView, TokenResponse } from '../../../../swagger/public';
 import { AccountClient } from '../../../account-client/account-client';
 import { JwtGuard } from '../../infrastructure/auth/jwt.guard';
+import { AuthRateLimitGuard } from './auth-rate-limit.guard';
+import { CredentialsDto } from './dto/credentials.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -29,15 +35,38 @@ export class AuthController {
   ) {}
 
   @Post('sign-up')
-  @ApiCreatedResponse({ description: 'User registered successfully.' })
-  async register(@Body() body: { email: string; password: string }) {
+  @UseGuards(AuthRateLimitGuard)
+  @ApiOperation({
+    summary: 'Register an account',
+    description:
+      'The password hash is omitted from the account view. email must be an email address and password must be at least 8 characters.',
+  })
+  @ApiCreatedResponse({ type: AccountView })
+  @ApiResponse({
+    status: 422,
+    description: 'email or password failed validation.',
+  })
+  @ApiResponse({ status: 429, description: '{ error: "rate" }' })
+  async register(@Body() body: CredentialsDto) {
     return this.accounts.register(body.email, body.password);
   }
 
   @Post('sign-in')
-  @ApiOperation({ summary: 'Login' })
-  @ApiResponse({ status: 200, description: 'Login successfully.' })
-  async login(@Body() body: { email: string; password: string }) {
+  @UseGuards(AuthRateLimitGuard)
+  @ApiOperation({
+    summary: 'Sign in and receive a JWT',
+    description:
+      'HTTP 201. A missing account is 404. A wrong password is 401. The token payload is { user: { id, email, role } }.',
+  })
+  @ApiCreatedResponse({ type: TokenResponse })
+  @ApiUnauthorizedResponse({ description: 'Password incorrect.' })
+  @ApiNotFoundResponse({ description: 'No account for that email.' })
+  @ApiResponse({
+    status: 422,
+    description: 'email or password failed validation.',
+  })
+  @ApiResponse({ status: 429, description: '{ error: "rate" }' })
+  async login(@Body() body: CredentialsDto) {
     const account = await this.accounts.signIn(body.email, body.password);
     const token = await this.jwtService.signAsync(
       {
@@ -54,8 +83,12 @@ export class AuthController {
 
   @UseGuards(JwtGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Profile' })
-  @ApiResponse({ status: 200, description: 'Profile successfully.' })
+  @ApiOperation({
+    summary: 'Signed-in account',
+    description: 'The password hash is omitted.',
+  })
+  @ApiOkResponse({ type: AccountView })
+  @ApiUnauthorizedResponse()
   @Get('profile')
   async getProfile(@Request() req) {
     return this.accounts.profile(req.user.id);

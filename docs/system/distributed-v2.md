@@ -1,14 +1,12 @@
 # Distributed version 2 — bet-herox
 
-Version 1 is the model in the other files of this folder. That model runs as one process and one MySQL database. Version 2 is the next model. It keeps the same business, the same contexts, and the same game words. It changes where a process runs and how a result that used to share one database transaction is finished.
+Version 1 is the model in [../domain/v1/README.md](../domain/v1/README.md). That model was one process and one MySQL database. Version 2 is the running model. The full reading is [../domain/v2/README.md](../domain/v2/README.md). This file wins on the service cut, on which state is an event stream, and on which process is a saga. It keeps the same business, the same contexts, and the same game words.
 
-Until the code moves, version 1 wins. This file wins on the service cut, on which state is an event stream, and on which process is a saga.
-
-The game words stay in [ubiquitous-language.md](./ubiquitous-language.md). Saga, outbox, projection, and idempotency key are mechanism words. They are not new game words.
+The game words stay in [../domain/v2/ubiquitous-language.md](../domain/v2/ubiquitous-language.md). Saga, outbox, projection, and idempotency key are mechanism words. They are not new game words.
 
 ## 1. What changes from version 1
 
-Version 1 keeps an immediate result by committing both sides in one database transaction. [tactical-design.md](./tactical-design.md) lists those operations under "Immediate results across aggregates".
+Version 1 keeps an immediate result by committing both sides in one database transaction. [../domain/v1/tactical-design.md](../domain/v1/tactical-design.md) lists those operations under "Immediate results across aggregates". The running reading of the same operations is [../domain/v2/tactical-design.md](../domain/v2/tactical-design.md).
 
 Version 2 gives each service its own database. A transaction stops at that database. A result that crosses a service becomes a process. The process may sit in an intermediate state. It finishes by writing the local fact, or by compensating.
 

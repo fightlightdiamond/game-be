@@ -1,11 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
-import { ExceedsLevelCapException } from '../ranking/domain/exceptions/exceeds-level-cap.exception';
-import { SecondClaimRefusedException } from '../ranking/domain/exceptions/second-claim-refused.exception';
-import {
-  InsufficientBalanceException,
-  MissingBalanceException,
-} from '../ledger/domain/insufficient-balance.exception';
+import { internalHeaders } from '../internal-call';
 
 type RefusalBody = {
   accountId?: number;
@@ -92,23 +87,13 @@ export class RosterClient {
     }
     const payload = response.body as RefusalBody;
     if (payload?.error === 'second-hero') {
-      throw new SecondClaimRefusedException(Number(body.accountId));
+      throw new HttpException({ error: 'second-hero' }, HttpStatus.CONFLICT);
     }
-    if (payload?.error === 'insufficient') {
-      throw new InsufficientBalanceException(
-        Number(payload.accountId),
-        Number(payload.amount),
-      );
+    if (payload?.error === 'insufficient' || payload?.error === 'cap') {
+      throw new HttpException(response.body, HttpStatus.CONFLICT);
     }
-    if (payload?.error === 'missing' && payload.accountId) {
-      throw new MissingBalanceException(Number(payload.accountId));
-    }
-    if (payload?.error === 'cap') {
-      const requested = Number(/requested (\d+)/.exec(payload.message)?.[1]);
-      const maximum = Number(
-        /maximum allowed (\d+)/.exec(payload.message)?.[1],
-      );
-      throw new ExceedsLevelCapException(requested, maximum);
+    if (payload?.error === 'missing') {
+      throw new HttpException(response.body, HttpStatus.NOT_FOUND);
     }
     if (response.status === 403) {
       throw new HttpException('Forbidden', HttpStatus.FORBIDDEN);
@@ -123,7 +108,7 @@ export class RosterClient {
       throw new HttpException(payload.message, HttpStatus.CONFLICT);
     }
     if (payload?.error === 'points' || payload?.error === 'gems') {
-      throw new Error(payload.message);
+      throw new HttpException(response.body, HttpStatus.CONFLICT);
     }
     throw new Error(`Roster ${path} returned ${response.status}`);
   }
@@ -134,7 +119,9 @@ export class RosterClient {
   ): Promise<{ body: unknown; status: number }> {
     const response = await fetch(`${this.origin}${path}`, {
       method: body ? 'POST' : 'GET',
-      headers: body ? { 'content-type': 'application/json' } : undefined,
+      headers: internalHeaders(
+        body ? { 'content-type': 'application/json' } : {},
+      ),
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();

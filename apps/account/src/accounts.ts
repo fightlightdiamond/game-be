@@ -155,7 +155,6 @@ export class Accounts {
 function accountView(row: AccountRow): Record<string, unknown> {
   return {
     id: row.id,
-    passwordHash: row.password,
     role: row.role,
     confirmedEmail: row.confirmed,
     address: row.address,

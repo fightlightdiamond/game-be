@@ -1,5 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
+import { internalHeaders } from '../internal-call';
+
 type SignedIn = {
   email: string;
   id: number;
@@ -33,7 +35,10 @@ export class AccountClient {
     if (response.status === 200) {
       return response.body as SignedIn;
     }
-    const payload = response.body as ErrorBody;
+    const payload = response.body as ErrorBody & { error?: string };
+    if (payload?.error === 'unauthorized') {
+      throw new Error('Account rejected the internal credential');
+    }
     if (response.status === 404) {
       throw new HttpException(
         payload?.message ?? 'Invalid credentials',
@@ -63,7 +68,9 @@ export class AccountClient {
   ): Promise<{ body: unknown; status: number }> {
     const response = await fetch(`${this.origin}${path}`, {
       method: body ? 'POST' : 'GET',
-      headers: body ? { 'content-type': 'application/json' } : undefined,
+      headers: internalHeaders(
+        body ? { 'content-type': 'application/json' } : {},
+      ),
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();

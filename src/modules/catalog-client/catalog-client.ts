@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
+import { internalHeaders } from '../internal-call';
 import { PublishedHero } from './published-hero';
 
 @Injectable()
@@ -13,25 +14,25 @@ export class CatalogClient {
     if (status === 404) {
       return null;
     }
-    this.requireOk(status, `/published-heroes/${id}`);
+    this.requireOk(status);
     return body as PublishedHero;
   }
 
   async publishedHeroes(): Promise<PublishedHero[]> {
     const { status, body } = await this.get('/published-heroes');
-    this.requireOk(status, '/published-heroes');
+    this.requireOk(status);
     return body as PublishedHero[];
   }
 
   async publishedPair(): Promise<[PublishedHero, PublishedHero]> {
     const { status, body } = await this.get('/published-heroes/pair');
-    this.requireOk(status, '/published-heroes/pair');
+    this.requireOk(status);
     return body as [PublishedHero, PublishedHero];
   }
 
   async heroReads(): Promise<unknown> {
     const { status, body } = await this.get('/heroes');
-    this.requireOk(status, '/heroes');
+    this.requireOk(status);
     return body;
   }
 
@@ -40,18 +41,20 @@ export class CatalogClient {
     if (status === 404) {
       return null;
     }
-    this.requireOk(status, `/heroes/${id}`);
+    this.requireOk(status);
     return body;
   }
 
-  private requireOk(status: number, path: string): void {
+  private requireOk(status: number): void {
     if (status !== 200) {
-      throw new Error(`Catalog ${path} returned ${status}`);
+      throw new HttpException({ error: 'upstream' }, HttpStatus.BAD_GATEWAY);
     }
   }
 
   private async get(path: string): Promise<{ body: unknown; status: number }> {
-    const response = await fetch(`${this.origin}${path}`);
+    const response = await fetch(`${this.origin}${path}`, {
+      headers: internalHeaders(),
+    });
     const text = await response.text();
     if (text.length === 0) {
       return { body: null, status: response.status };

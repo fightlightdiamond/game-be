@@ -1,0 +1,6 @@
+apiVersion: v2
+name: game-be
+description: One release for MySQL, Redis, Kafka, etcd, the six services, and the BFF.
+type: application
+version: 0.1.0
+appVersion: "0.0.1"

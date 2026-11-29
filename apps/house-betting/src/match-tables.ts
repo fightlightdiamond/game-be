@@ -65,6 +65,8 @@ const OUTBOX_COLUMNS = [
   'ALTER TABLE public_outbox ADD COLUMN attempts int NOT NULL DEFAULT 0',
   'ALTER TABLE public_outbox ADD COLUMN next_attempt_at datetime(3) NULL',
   "ALTER TABLE public_outbox ADD COLUMN disposition varchar(16) NOT NULL DEFAULT 'pending'",
+  'ALTER TABLE public_outbox ADD COLUMN trace_id varchar(64) NULL',
+  'ALTER TABLE stake_sagas ADD COLUMN trace_id varchar(64) NULL',
 ];
 
 function isDuplicateColumn(error: unknown): boolean {

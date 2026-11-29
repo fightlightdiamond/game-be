@@ -6,6 +6,7 @@ import {
   DEADLINE_HEADER,
   DeadlineExceeded,
 } from '@bet-herox/deadline';
+import { internalHeaders } from '@bet-herox/service-host';
 
 import { attemptSignal, DeliveryFailed } from './retry';
 
@@ -34,8 +35,14 @@ export class LedgerClient {
     amount: number,
     idempotencyKey: string,
     deadline: number | null = null,
+    traceId: string | null = null,
   ): Promise<void> {
-    await this.post('/debit', { accountId, amount, idempotencyKey }, deadline);
+    await this.post(
+      '/debit',
+      { accountId, amount, idempotencyKey },
+      deadline,
+      traceId,
+    );
   }
 
   async credit(
@@ -54,10 +61,12 @@ export class LedgerClient {
     path: string,
     body: unknown,
     deadline: number | null = null,
+    traceId: string | null = null,
   ): Promise<void> {
-    const headers: Record<string, string> = {
-      'content-type': 'application/json',
-    };
+    const headers = internalHeaders(
+      { 'content-type': 'application/json' },
+      traceId,
+    );
     const budget = deadline === null ? null : callBudget(deadline);
     if (deadline !== null && budget === null) {
       throw new DeadlineExceeded();

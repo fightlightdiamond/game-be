@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: game-be
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: game-be
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_USER: game
+  CORS_ORIGIN: {{ .Values.corsOrigin | quote }}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  KAFKA_BROKERS: kafka.default.svc.cluster.local:29092
+  ETCD_ENDPOINTS: http://etcd-0.etcd:2379,http://etcd-1.etcd:2379,http://etcd-2.etcd:2379,http://etcd-3.etcd:2379,http://etcd-4.etcd:2379
+  CATALOG_URL: http://catalog:3011
+  LEDGER_URL: http://ledger:3012
+  HOUSE_BETTING_URL: http://house-betting:3013
+  ROSTER_URL: http://roster:3014
+  ACCOUNT_URL: http://account:3015
+  NOTIFICATION_URL: http://notification:3016
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_USERNAME: game
+  DB_DATABASE: bet_herox
+  DB_SYNCHRONIZE: "false"

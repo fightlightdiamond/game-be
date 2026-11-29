@@ -17,10 +17,12 @@ describe('public bus', () => {
           },
           kind: 'RewardsPaid',
           outboxId: 9,
+          traceId: 'trace-reward-9',
         }),
       ),
     );
     expect(record?.outboxId).toBe(9);
+    expect(record?.traceId).toBe('trace-reward-9');
     expect(rewardPayouts(record?.body ?? {})).toEqual([
       { accountId: 8, amount: 20, matchId: 3 },
     ]);

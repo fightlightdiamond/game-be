@@ -3,7 +3,6 @@ import { DataSource, QueryRunner } from 'typeorm';
 
 import {
   decide,
-  grantLease,
   MatchCommand,
   MatchDecision,
   MatchSnapshot,
@@ -13,6 +12,8 @@ import {
 } from '@bet-herox/match-stream';
 import type { LeaseGrant, SagaRow, SagaState } from '@bet-herox/match-stream';
 
+import { EtcdClock } from './etcd-clock';
+
 type SnapshotRow = {
   fencing_token?: number;
   match_id: number;
@@ -21,6 +22,8 @@ type SnapshotRow = {
 
 @Injectable()
 export class MatchStore {
+  private readonly quorum = EtcdClock.fromEndpoints();
+
   constructor(private readonly dataSource: DataSource) {}
 
   async open(command: {
@@ -75,35 +78,7 @@ export class MatchStore {
   }
 
   async grantClock(holder: string): Promise<LeaseGrant> {
-    return this.locked('clock-lease', async (runner) => {
-      await runner.query(
-        `INSERT INTO clock_lease (id, token, holder, until_ms)
-         VALUES (1, 0, '', 0)
-         ON DUPLICATE KEY UPDATE id = id`,
-      );
-      const rows: Array<{ holder: string; token: number; until_ms: number }> =
-        await runner.query(
-          'SELECT token, holder, until_ms FROM clock_lease WHERE id = 1 FOR UPDATE',
-        );
-      const current = rows[0];
-      const grant = grantLease(
-        {
-          holder: String(current.holder),
-          token: Number(current.token),
-          until: Number(current.until_ms),
-        },
-        holder,
-        Date.now(),
-      );
-      if (grant.status !== 'held') {
-        return grant;
-      }
-      await runner.query(
-        'UPDATE clock_lease SET token = ?, holder = ?, until_ms = ? WHERE id = 1',
-        [grant.row.token, grant.row.holder, grant.row.until],
-      );
-      return grant;
-    });
+    return this.quorum.grant(holder);
   }
 
   async current(): Promise<ReturnType<typeof toPublic> | null> {
@@ -173,12 +148,13 @@ export class MatchStore {
 
   async insertSaga(
     row: Omit<SagaRow, 'state'>,
+    traceId: string | null = null,
   ): Promise<'exists' | 'inserted'> {
     try {
       await this.dataSource.query(
-        `INSERT INTO stake_sagas (match_id, account_id, hero_id, amount, state)
-         VALUES (?, ?, ?, ?, 'Started')`,
-        [row.matchId, row.accountId, row.heroId, row.amount],
+        `INSERT INTO stake_sagas (match_id, account_id, hero_id, amount, state, trace_id)
+         VALUES (?, ?, ?, ?, 'Started', ?)`,
+        [row.matchId, row.accountId, row.heroId, row.amount, traceId],
       );
       return 'inserted';
     } catch (error) {
@@ -226,6 +202,7 @@ export class MatchStore {
       id: number;
       kind: PublicMessage['kind'];
       payload: Record<string, unknown>;
+      traceId: string | null;
     }>
   > {
     const rows: Array<{
@@ -233,8 +210,9 @@ export class MatchStore {
       id: number;
       kind: string;
       payload: unknown;
+      trace_id: string | null;
     }> = await this.dataSource.query(
-      `SELECT id, kind, payload, attempts FROM public_outbox
+      `SELECT id, kind, payload, attempts, trace_id FROM public_outbox
        WHERE published_at IS NULL
          AND disposition = 'pending'
          AND (next_attempt_at IS NULL OR next_attempt_at <= UTC_TIMESTAMP(3))
@@ -245,6 +223,7 @@ export class MatchStore {
       id: Number(row.id),
       kind: row.kind as PublicMessage['kind'],
       payload: parseJson(row.payload) as Record<string, unknown>,
+      traceId: row.trace_id,
     }));
   }
 

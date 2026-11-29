@@ -1,14 +1,17 @@
-# use an existing docker image as a base
-FROM node:16
+FROM node:22-bookworm
 
-# Download and install a dependency
-WORKDIR ./app
-COPY ./package.json .
-RUN npm install
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+ENV HUSKY=0
+RUN npm ci && npm rebuild bcrypt
+
 COPY . .
+RUN mkdir -p public \
+  && npx nest build \
+  && npx tsc -p tsconfig.services.build.json --pretty false
 
-# Tell the image what to do when it starts
-# As a container
-CMD ["npm", "run", "start:debug"]
+ENV NODE_ENV=production
+EXPOSE 3003
 
-EXPOSE 4000
+CMD ["node", "dist/main.js"]

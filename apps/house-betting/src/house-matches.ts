@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import type { PublishedHero } from '@bet-herox/contracts';
 import {
@@ -10,6 +10,7 @@ import {
   statisticsFromOpened,
 } from '@bet-herox/match-stream';
 import type { SagaRow, StakeSagaPorts } from '@bet-herox/match-stream';
+import { setExtraMetricSamples } from '@bet-herox/service-host';
 import {
   outcomeOf,
   StakePressure,
@@ -23,15 +24,17 @@ import { MathRandomSource } from './combat/random-source';
 import { TraitRegistry } from './combat/traits';
 import { LedgerClient } from './ledger-client';
 import { MatchStore } from './match-store';
+import { StakeRed } from './stake-red';
 
 @Injectable()
-export class HouseMatches {
+export class HouseMatches implements OnModuleInit {
   private readonly combat = new CombatEngine(
     new TraitRegistry(),
     new MathRandomSource(),
   );
 
   private readonly pressure = new StakePressure();
+  private readonly red = new StakeRed();
 
   private onCreated: (matchId: number) => Promise<void> = () =>
     Promise.resolve();
@@ -42,12 +45,52 @@ export class HouseMatches {
     private readonly ledger: LedgerClient,
   ) {}
 
+  onModuleInit(): void {
+    setExtraMetricSamples(() => {
+      const totals = this.red.totals();
+      return [
+        {
+          name: 'stake_requests_total',
+          help: 'Stake requests',
+          type: 'counter',
+          value: totals.requests,
+        },
+        {
+          name: 'stake_errors_total',
+          help: 'Stake requests that failed',
+          type: 'counter',
+          value: totals.errors,
+        },
+        {
+          name: 'stake_deadline_breaches_total',
+          help: 'Stake requests past the deadline',
+          type: 'counter',
+          value: totals.breaches,
+        },
+        {
+          name: 'stake_latency_ms_sum',
+          help: 'Sum of stake latency in milliseconds',
+          type: 'counter',
+          value: totals.latencyMsSum,
+        },
+      ];
+    });
+  }
+
   bindCreated(handler: (matchId: number) => Promise<void>): void {
     this.onCreated = handler;
   }
 
   meter(): ReturnType<StakePressure['meter']> {
     return this.pressure.meter();
+  }
+
+  recordStake(latencyMs: number, failed: boolean, deadline: boolean): void {
+    this.red.record(latencyMs, failed, deadline);
+  }
+
+  redMeter(): ReturnType<StakeRed['snapshot']> {
+    return this.red.snapshot();
   }
 
   async open(): Promise<{ created: boolean; view: Record<string, unknown> }> {
@@ -106,8 +149,9 @@ export class HouseMatches {
   async placeStake(
     input: Omit<SagaRow, 'state'>,
     deadline: number | null = null,
+    traceId: string | null = null,
   ): Promise<Omit<SagaRow, 'state'>> {
-    return runPlaceStake(this.ports(deadline), input);
+    return runPlaceStake(this.ports(deadline, traceId), input);
   }
 
   async recover(): Promise<void> {
@@ -173,7 +217,10 @@ export class HouseMatches {
     };
   }
 
-  private ports(deadline: number | null): StakeSagaPorts {
+  private ports(
+    deadline: number | null,
+    traceId: string | null = null,
+  ): StakeSagaPorts {
     let debitOutcome: StakeOutcome | null = null;
     let startedAt = 0;
     return {
@@ -210,7 +257,13 @@ export class HouseMatches {
         this.ledger.credit(accountId, amount, idempotencyKey),
       debit: async (accountId, amount, idempotencyKey) => {
         try {
-          await this.ledger.debit(accountId, amount, idempotencyKey, deadline);
+          await this.ledger.debit(
+            accountId,
+            amount,
+            idempotencyKey,
+            deadline,
+            traceId,
+          );
           debitOutcome = 'reached';
         } catch (error) {
           debitOutcome = outcomeOf(error);
@@ -220,7 +273,7 @@ export class HouseMatches {
       end: () => {
         this.pressure.finish(debitOutcome ?? 'local', startedAt);
       },
-      insertStarted: (row) => this.store.insertSaga(row),
+      insertStarted: (row) => this.store.insertSaga(row, traceId),
       mark: (matchId, accountId, state) =>
         this.store.mark(matchId, accountId, state),
       readMatch: (matchId) => this.store.load(matchId),

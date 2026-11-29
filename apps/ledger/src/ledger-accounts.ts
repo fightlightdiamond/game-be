@@ -39,24 +39,33 @@ export class LedgerAccounts {
   async openIfMissing(
     accountId: number,
     idempotencyKey: string,
+    traceId: string | null = null,
   ): Promise<void> {
-    await this.execute({ accountId, idempotencyKey, type: 'open' });
+    await this.execute({ accountId, idempotencyKey, type: 'open' }, traceId);
   }
 
   async debit(
     accountId: number,
     amount: number,
     idempotencyKey: string,
+    traceId: string | null = null,
   ): Promise<void> {
-    await this.execute({ accountId, amount, idempotencyKey, type: 'debit' });
+    await this.execute(
+      { accountId, amount, idempotencyKey, type: 'debit' },
+      traceId,
+    );
   }
 
   async credit(
     accountId: number,
     amount: number,
     idempotencyKey: string,
+    traceId: string | null = null,
   ): Promise<void> {
-    await this.execute({ accountId, amount, idempotencyKey, type: 'credit' });
+    await this.execute(
+      { accountId, amount, idempotencyKey, type: 'credit' },
+      traceId,
+    );
   }
 
   async applyPublic(record: PublicRecord): Promise<void> {
@@ -75,6 +84,7 @@ export class LedgerAccounts {
           payout.accountId,
           payout.amount,
           `payout:${payout.matchId}:${payout.accountId}`,
+          record.traceId ?? null,
         );
       } finally {
         this.rewardCredits.finish();
@@ -115,7 +125,7 @@ export class LedgerAccounts {
           account.id,
           Number(account.balance),
         )) {
-          await this.execute(command);
+          await this.execute(command, null);
         }
       }
     } finally {
@@ -128,6 +138,7 @@ export class LedgerAccounts {
     accountId: number,
     amount: number,
     idempotencyKey: string,
+    traceId: string | null,
   ): Promise<void> {
     const command: Command = {
       accountId,
@@ -178,6 +189,7 @@ export class LedgerAccounts {
           `INSERT INTO inbox (outbox_id, effect_key, disposition) VALUES (?, ?, 'refused')`,
           [outboxId, idempotencyKey],
         );
+        await this.writeTrace(runner, command, traceId, 'refused');
         await runner.commitTransaction();
         return;
       }
@@ -204,6 +216,12 @@ export class LedgerAccounts {
         `INSERT INTO inbox (outbox_id, effect_key, disposition) VALUES (?, ?, 'applied')`,
         [outboxId, idempotencyKey],
       );
+      await this.writeTrace(
+        runner,
+        command,
+        traceId,
+        decision.kind === 'append' ? 'appended' : 'unchanged',
+      );
       await runner.commitTransaction();
     } catch (error) {
       await runner.rollbackTransaction();
@@ -216,12 +234,32 @@ export class LedgerAccounts {
     }
   }
 
-  private async execute(command: Command): Promise<void> {
+  private async writeTrace(
+    runner: { query: (sql: string, values?: unknown[]) => Promise<unknown> },
+    command: Command,
+    traceId: string | null,
+    outcome: 'appended' | 'refused' | 'unchanged',
+  ): Promise<void> {
+    if (!traceId) {
+      return;
+    }
+    await runner.query(
+      `INSERT INTO ledger_traces (trace_id, account_id, idempotency_key, outcome)
+       VALUES (?, ?, ?, ?)`,
+      [traceId, command.accountId, command.idempotencyKey, outcome],
+    );
+  }
+
+  private async execute(
+    command: Command,
+    traceId: string | null,
+  ): Promise<void> {
     const lock = `ledger:${command.accountId}`;
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
     await runner.startTransaction();
     let locked = false;
+    let committed = false;
     try {
       const lockRows: Array<{ locked: number }> = await runner.query(
         'SELECT GET_LOCK(?, 10) AS locked',
@@ -250,6 +288,9 @@ export class LedgerAccounts {
         : null;
       const decision = decide(snapshot, keyRows.length > 0, command);
       if (decision.kind === 'refuse') {
+        await this.writeTrace(runner, command, traceId, 'refused');
+        await runner.commitTransaction();
+        committed = true;
         const amount = command.type === 'open' ? 0 : command.amount;
         throw new CommandRefused(decision.reason, command.accountId, amount);
       }
@@ -276,9 +317,18 @@ export class LedgerAccounts {
           ],
         );
       }
+      await this.writeTrace(
+        runner,
+        command,
+        traceId,
+        decision.kind === 'append' ? 'appended' : 'unchanged',
+      );
       await runner.commitTransaction();
+      committed = true;
     } catch (error) {
-      await runner.rollbackTransaction();
+      if (!committed) {
+        await runner.rollbackTransaction();
+      }
       throw error;
     } finally {
       if (locked) {

@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { ServiceHostModule } from '@bet-herox/service-host';
+import { InternalGuard, ServiceHostModule } from '@bet-herox/service-host';
 
 import { database, serviceName } from './database';
 import { HeroReadController } from './hero-read.controller';
@@ -17,4 +17,8 @@ import { PublishedHeroController } from './published-hero.controller';
   controllers: [PublishedHeroController, HeroReadController],
   providers: [HeroRepository],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(InternalGuard).forRoutes('*');
+  }
+}

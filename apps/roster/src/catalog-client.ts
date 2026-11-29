@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import type { PublishedHero } from '@bet-herox/contracts';
+import { internalHeaders } from '@bet-herox/service-host';
 
 @Injectable()
 export class CatalogClient {
@@ -9,7 +10,9 @@ export class CatalogClient {
   ).replace(/\/$/, '');
 
   async publishedHero(id: number): Promise<PublishedHero | null> {
-    const response = await fetch(`${this.origin}/published-heroes/${id}`);
+    const response = await fetch(`${this.origin}/published-heroes/${id}`, {
+      headers: internalHeaders(),
+    });
     if (response.status === 404) {
       return null;
     }

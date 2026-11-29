@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+coverage
+*.log
+.env
+agent-transcripts
+terminals
+docs/node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist

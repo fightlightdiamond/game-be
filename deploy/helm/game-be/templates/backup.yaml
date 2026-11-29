@@ -1,0 +1,69 @@
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backup
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql-backup
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  {{- include "game-be.storageClass" . | nindent 2 }}
+---
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql-backup
+spec:
+  schedule: "15 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          {{- include "game-be.nodeSelector" . | nindent 10 }}
+          containers:
+            - name: backup
+              image: {{ .Values.mysql.image }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-root
+                      key: MYSQL_ROOT_PASSWORD
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  umask 077
+                  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+                  out="/backup/mysql-${stamp}.sql.gz"
+                  printf '%s\n' '[client]' 'host=mysql' 'user=root' "password=${MYSQL_ROOT_PASSWORD}" > /tmp/client.cnf
+                  mysqldump --defaults-extra-file=/tmp/client.cnf --single-transaction --databases bet_catalog bet_ledger bet_house_betting bet_roster bet_account bet_notification | gzip > "$out"
+                  rm -f /tmp/client.cnf
+                  echo "$out"
+                  ls -1t /backup/mysql-*.sql.gz | awk 'NR>7' | while read -r old; do rm -f "$old"; done
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: backup
+              {{- if .Values.persistence.enabled }}
+              persistentVolumeClaim:
+                claimName: mysql-backup
+              {{- else }}
+              emptyDir: {}
+              {{- end }}

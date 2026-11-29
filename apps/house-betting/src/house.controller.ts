@@ -18,8 +18,10 @@ import {
   StaleToken,
 } from '@bet-herox/match-stream';
 import type { PublicRecord } from '@bet-herox/public-bus';
+import { newTraceId, TRACE_HEADER, traceOf } from '@bet-herox/service-host';
 import { StakeBusy, StakeShed } from '@bet-herox/stake-pressure';
 
+import { QuorumUnavailable } from './etcd-clock';
 import { HouseMatches } from './house-matches';
 import { LedgerCall } from './ledger-client';
 import { OutboxPublisher } from './outbox-publisher';
@@ -72,6 +74,34 @@ export class HouseController {
     }
   }
 
+  @Post('clock/grant')
+  @HttpCode(HttpStatus.OK)
+  async grantClock(
+    @Body() body: { holder?: string },
+  ): Promise<{ token: number }> {
+    if (typeof body?.holder !== 'string' || body.holder.length === 0) {
+      throw new HttpException('holder is required', HttpStatus.BAD_REQUEST);
+    }
+    try {
+      const grant = await this.matches.grantClock(body.holder);
+      if (grant.status !== 'held') {
+        throw new HttpException(
+          { error: 'waiting', until: grant.until },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      return { token: grant.token };
+    } catch (error) {
+      if (error instanceof QuorumUnavailable) {
+        throw new HttpException(
+          { error: 'quorum' },
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      throw error;
+    }
+  }
+
   @Get('matches/current')
   async current(): Promise<Record<string, unknown> | null> {
     return this.matches.current();
@@ -105,6 +135,7 @@ export class HouseController {
   @HttpCode(HttpStatus.OK)
   async placeStake(
     @Headers('x-deadline') deadlineHeader: string | undefined,
+    @Headers(TRACE_HEADER) traceHeader: string | undefined,
     @Body()
     body: {
       accountId: number;
@@ -112,23 +143,30 @@ export class HouseController {
       heroId: number;
       matchId: number;
     },
-  ): Promise<{
-    accountId: number;
-    amount: number;
-    heroId: number;
-    id: number;
-    matchId: number;
-  }> {
-    this.requireId(String(body.accountId));
-    this.requireId(String(body.matchId));
-    this.requireId(String(body.heroId));
-    if (!Number.isInteger(body.amount)) {
-      throw new HttpException(
-        'amount must be an integer',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+  ): Promise<Record<string, unknown>> {
+    const traceId = traceOf(traceHeader) ?? newTraceId();
+    const started = Date.now();
+    let failed = false;
+    let deadline = false;
     try {
+      if (!Number.isInteger(body?.accountId) || body.accountId <= 0) {
+        throw new HttpException(
+          'accountId is required',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      if (!Number.isInteger(body?.matchId) || body.matchId <= 0) {
+        throw new HttpException('matchId is required', HttpStatus.BAD_REQUEST);
+      }
+      if (!Number.isInteger(body?.heroId) || body.heroId <= 0) {
+        throw new HttpException('heroId is required', HttpStatus.BAD_REQUEST);
+      }
+      if (!Number.isInteger(body?.amount) || body.amount < 0) {
+        throw new HttpException(
+          'amount must be an integer',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
       const stake = await this.matches.placeStake(
         {
           accountId: body.accountId,
@@ -137,29 +175,39 @@ export class HouseController {
           matchId: body.matchId,
         },
         parseDeadline(deadlineHeader),
+        traceId,
       );
-      return { ...stake, id: 0 };
+      return { ...stake, id: 0, traceId };
     } catch (error) {
+      failed = true;
+      deadline = error instanceof DeadlineExceeded;
       if (error instanceof DeadlineExceeded) {
         throw new HttpException(
-          { error: 'deadline' },
+          { error: 'deadline', traceId },
           HttpStatus.GATEWAY_TIMEOUT,
         );
       }
       if (error instanceof StakeBusy) {
         throw new HttpException(
-          { error: 'busy' },
+          { error: 'busy', traceId },
           HttpStatus.SERVICE_UNAVAILABLE,
         );
       }
       if (error instanceof StakeShed) {
         throw new HttpException(
-          { error: 'shed' },
+          { error: 'shed', traceId },
           HttpStatus.SERVICE_UNAVAILABLE,
         );
       }
-      this.rethrow(error);
+      this.rethrow(error, traceId);
+    } finally {
+      this.matches.recordStake(Date.now() - started, failed, deadline);
     }
+  }
+
+  @Get('stakes/red')
+  red(): ReturnType<HouseMatches['redMeter']> {
+    return this.matches.redMeter();
   }
 
   @Get('stakes/meter')
@@ -208,25 +256,27 @@ export class HouseController {
     return id;
   }
 
-  private rethrow(error: unknown): never {
+  private rethrow(error: unknown, traceId?: string): never {
+    const traced = (body: Record<string, unknown>): Record<string, unknown> =>
+      traceId ? { ...body, traceId } : body;
     if (error instanceof StaleToken) {
-      throw new HttpException({ error: 'stale' }, HttpStatus.CONFLICT);
+      throw new HttpException(traced({ error: 'stale' }), HttpStatus.CONFLICT);
     }
     if (error instanceof StakeNotAllowed) {
       throw new HttpException(
-        { error: 'refused', message: error.message },
+        traced({ error: 'refused', message: error.message }),
         HttpStatus.CONFLICT,
       );
     }
     if (error instanceof MatchMissing) {
       throw new HttpException(
-        { error: 'missing', message: error.message },
+        traced({ error: 'missing', message: error.message }),
         HttpStatus.NOT_FOUND,
       );
     }
     if (error instanceof LedgerCall) {
       throw new HttpException(
-        error.body,
+        traced({ ...error.body }),
         error.reason === 'missing' ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT,
       );
     }

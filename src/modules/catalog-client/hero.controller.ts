@@ -1,6 +1,13 @@
 import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 
+import { PublishedHeroView } from '../../swagger/public';
 import { CatalogClient } from './catalog-client';
 
 @ApiTags('heroes')
@@ -9,15 +16,18 @@ export class HeroController {
   constructor(private readonly catalog: CatalogClient) {}
 
   @Get('')
-  @ApiOperation({ summary: 'List all heroes' })
-  @ApiResponse({ status: 200, description: 'List heroes successfully.' })
+  @ApiOperation({ summary: 'Catalog heroes' })
+  @ApiOkResponse({ type: PublishedHeroView, isArray: true })
+  @ApiResponse({ status: 502, description: '{ error: "upstream" }' })
   async list(): Promise<unknown> {
     return this.catalog.heroReads();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get hero by id' })
-  @ApiResponse({ status: 200, description: 'Get hero successfully.' })
+  @ApiOperation({ summary: 'One catalog hero' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiOkResponse({ type: PublishedHeroView })
+  @ApiResponse({ status: 502, description: '{ error: "upstream" }' })
   async findOne(@Param('id', ParseIntPipe) id: number): Promise<unknown> {
     return this.catalog.heroRead(id);
   }

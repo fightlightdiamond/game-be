@@ -19,6 +19,7 @@ export type PublicRecord = {
   group?: string;
   kind: string;
   outboxId: number;
+  traceId?: string;
 };
 
 export type RewardPayout = {
@@ -76,6 +77,7 @@ export function parseRecord(
       group: typeof parsed.group === 'string' ? parsed.group : undefined,
       kind: parsed.kind,
       outboxId,
+      traceId: publicTrace(parsed.traceId),
     };
   } catch {
     return null;
@@ -129,7 +131,7 @@ export async function producePublic(record: PublicRecord): Promise<void> {
   const encoded = encodeRecord(record);
   await producer.send({
     topic: PUBLIC_TOPIC,
-    messages: [{ key: encoded.key, value: encoded.value }],
+    messages: [recordMessage(encoded, record.traceId)],
   });
 }
 
@@ -164,6 +166,7 @@ export async function startPublicConsumer(options: {
           handle: options.handle,
           heartbeat,
           messageValue: message.value,
+          messageHeaders: message.headers,
           producer,
           topic,
         });
@@ -185,11 +188,18 @@ async function deliverMessage(input: {
   groupId: string;
   handle: (record: PublicRecord) => Promise<void>;
   heartbeat: () => Promise<void>;
+  messageHeaders?: Record<string, unknown>;
   messageValue: Buffer | null;
   producer: Producer;
   topic: string;
 }): Promise<void> {
-  const record = parseRecord(input.messageValue);
+  const parsed = parseRecord(input.messageValue);
+  const record = parsed
+    ? {
+        ...parsed,
+        traceId: parsed.traceId ?? headerTrace(input.messageHeaders),
+      }
+    : null;
   if (!record) {
     await sendRaw(input.producer, DLQ_TOPIC, input.messageValue);
     await input.commit();
@@ -276,7 +286,7 @@ async function sendRecord(
 ): Promise<void> {
   const encoded = encodeRecord(record);
   await producer.send({
-    messages: [{ key: encoded.key, value: encoded.value }],
+    messages: [recordMessage(encoded, record.traceId)],
     topic,
   });
 }
@@ -290,6 +300,35 @@ async function sendRaw(
     messages: [{ key: 'invalid', value: value ?? Buffer.from('invalid') }],
     topic,
   });
+}
+
+function publicTrace(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trace = value.trim();
+  return /^[A-Za-z0-9_-]{8,64}$/.test(trace) ? trace : undefined;
+}
+
+function headerTrace(
+  headers: Record<string, unknown> | undefined,
+): string | undefined {
+  const raw = headers?.['x-trace-id'];
+  if (Array.isArray(raw)) {
+    return publicTrace(raw[0]);
+  }
+  if (typeof Buffer !== 'undefined' && Buffer.isBuffer(raw)) {
+    return publicTrace(raw.toString('utf8'));
+  }
+  return publicTrace(raw);
+}
+
+function recordMessage(
+  encoded: { key: string; value: string },
+  traceId: string | undefined,
+): { headers?: Record<string, string>; key: string; value: string } {
+  const trace = publicTrace(traceId);
+  return trace ? { ...encoded, headers: { 'x-trace-id': trace } } : encoded;
 }
 
 async function sleep(ms: number): Promise<void> {

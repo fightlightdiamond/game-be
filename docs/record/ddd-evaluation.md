@@ -1,5 +1,7 @@
 # Báo cáo Đánh giá Toàn diện DDD (Code đã commit, Code chưa commit & Tài liệu) — `game-be` (`bet-herox`)
 
+Bản ghi ngày 2026-11-28. Các đường dẫn `docs/ddd/` trong báo cáo là đường dẫn lúc đánh giá. Cùng các file version 1 hiện nằm ở `docs/domain/v1/`.
+
 - **Ngày đánh giá:** 2026-11-28
 - **Nhánh / Trạng thái Git:** `feat/ddd` — commit `ca7acff` + **các thay đổi chưa commit trong working tree** (bao gồm `level-up.in.ts`, `level-up.in.spec.ts`, cập nhật ở `ranking/` và 5 file `docs/ddd/*.md`)
 - **Kiểm tra đã chạy thực tế:**

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import { internalHeaders } from '@bet-herox/service-host';
+
 export class LedgerCall extends Error {
   constructor(
     readonly reason: 'insufficient' | 'missing',
@@ -42,7 +44,7 @@ export class LedgerClient {
   ): Promise<void> {
     const response = await fetch(`${this.origin}${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: internalHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify(body),
     });
     if (response.status === 200) {

@@ -64,6 +64,7 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
       body: record.body,
       kind: record.kind,
       outboxId: record.outboxId,
+      traceId: record.traceId,
     });
   }
 
@@ -71,6 +72,7 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
     id: number;
     kind: string;
     payload: Record<string, unknown>;
+    traceId?: string | null;
   }): Promise<void> {
     if (!payloadIsValid(row.kind, row.payload)) {
       throw new InvalidPayload();
@@ -80,6 +82,7 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
       body: row.payload,
       kind: row.kind,
       outboxId: row.id,
+      traceId: row.traceId ?? undefined,
     });
   }
 

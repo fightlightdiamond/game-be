@@ -23,6 +23,17 @@ const CREATE_INBOX = `
   )
 `;
 
+const CREATE_TRACES = `
+  CREATE TABLE IF NOT EXISTS ledger_traces (
+    id int NOT NULL AUTO_INCREMENT,
+    trace_id varchar(64) NOT NULL,
+    account_id int NOT NULL,
+    idempotency_key varchar(255) NOT NULL,
+    outcome varchar(16) NOT NULL,
+    PRIMARY KEY (id),
+    KEY trace_id (trace_id)
+  )
+`;
 const CREATE_SNAPSHOTS = `
   CREATE TABLE IF NOT EXISTS ledger_snapshots (
     account_id int NOT NULL,
@@ -46,6 +57,7 @@ export async function ensureLedgerTables(
     await connection.query(CREATE_EVENTS);
     await connection.query(CREATE_SNAPSHOTS);
     await connection.query(CREATE_INBOX);
+    await connection.query(CREATE_TRACES);
   } finally {
     await connection.end();
   }

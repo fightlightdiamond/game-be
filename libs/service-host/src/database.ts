@@ -50,6 +50,19 @@ export async function ensureDatabase(database: ServiceDatabase): Promise<void> {
     await connection.query(
       `CREATE DATABASE IF NOT EXISTS \`${database.name}\``,
     );
+  } catch (error) {
+    const errno = (error as { errno?: number }).errno;
+    if (errno !== 1044 && errno !== 1227) {
+      throw error;
+    }
+    const existing = await createConnection({
+      database: database.name,
+      host: database.host,
+      password: database.password,
+      port: database.port,
+      user: database.username,
+    });
+    await existing.end();
   } finally {
     await connection.end();
   }

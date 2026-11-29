@@ -15,6 +15,7 @@ import type {
   RewardsPaid,
 } from '@bet-herox/contracts';
 import { parseDeadline } from '@bet-herox/deadline';
+import { TRACE_HEADER, traceOf } from '@bet-herox/service-host';
 
 import { CommandRefused, LedgerAccounts } from './ledger-accounts';
 
@@ -25,11 +26,16 @@ export class LedgerController {
   @Post('open-if-missing')
   @HttpCode(HttpStatus.OK)
   async openIfMissing(
+    @Headers(TRACE_HEADER) traceHeader: string | undefined,
     @Body() command: OpenIfMissingCommand,
   ): Promise<{ accepted: true }> {
     this.requireAccount(command.accountId, command.idempotencyKey);
     await this.run(() =>
-      this.accounts.openIfMissing(command.accountId, command.idempotencyKey),
+      this.accounts.openIfMissing(
+        command.accountId,
+        command.idempotencyKey,
+        traceOf(traceHeader),
+      ),
     );
     return { accepted: true };
   }
@@ -38,6 +44,7 @@ export class LedgerController {
   @HttpCode(HttpStatus.OK)
   async debit(
     @Headers('x-deadline') deadlineHeader: string | undefined,
+    @Headers(TRACE_HEADER) traceHeader: string | undefined,
     @Body() command: DebitCommand,
   ): Promise<{ accepted: true }> {
     this.requireAccount(command.accountId, command.idempotencyKey);
@@ -50,6 +57,7 @@ export class LedgerController {
         command.accountId,
         command.amount,
         command.idempotencyKey,
+        traceOf(traceHeader),
       ),
     );
     return { accepted: true };
@@ -80,7 +88,10 @@ export class LedgerController {
 
   @Post('credit')
   @HttpCode(HttpStatus.OK)
-  async credit(@Body() command: CreditCommand): Promise<{ accepted: true }> {
+  async credit(
+    @Headers(TRACE_HEADER) traceHeader: string | undefined,
+    @Body() command: CreditCommand,
+  ): Promise<{ accepted: true }> {
     this.requireAccount(command.accountId, command.idempotencyKey);
     this.requireAmount(command.amount);
     await this.run(() =>
@@ -88,6 +99,7 @@ export class LedgerController {
         command.accountId,
         command.amount,
         command.idempotencyKey,
+        traceOf(traceHeader),
       ),
     );
     return { accepted: true };

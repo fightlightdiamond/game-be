@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AccountId } from '../../identity/domain/account-id';
+import { internalHeaders } from '../../internal-call';
 import { Ledger } from '../domain/ledger';
 import {
   InsufficientBalanceException,
@@ -47,7 +48,7 @@ export class HttpLedger implements Ledger {
   ): Promise<void> {
     const response = await fetch(`${this.origin}${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: internalHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify(body),
     });
     if (response.status === 200) {

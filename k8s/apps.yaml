@@ -1,0 +1,399 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: game-be
+  namespace: default
+data:
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_USER: root
+  MYSQL_PASSWORD: hero
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  KAFKA_BROKERS: kafka.default.svc.cluster.local:29092
+  ETCD_ENDPOINTS: http://etcd-0.etcd:2379,http://etcd-1.etcd:2379,http://etcd-2.etcd:2379,http://etcd-3.etcd:2379,http://etcd-4.etcd:2379
+  INTERNAL_TOKEN: bet-herox-internal
+  CATALOG_URL: http://catalog:3011
+  LEDGER_URL: http://ledger:3012
+  HOUSE_BETTING_URL: http://house-betting:3013
+  ROSTER_URL: http://roster:3014
+  ACCOUNT_URL: http://account:3015
+  NOTIFICATION_URL: http://notification:3016
+  CORS_ORIGIN: http://127.0.0.1:3003
+  JWT_SECRET: jwtsecret@123
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_USERNAME: root
+  DB_PASSWORD: hero
+  DB_DATABASE: bet_herox
+  DB_SYNCHRONIZE: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: catalog
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/catalog/src/main.js"]
+          env:
+            - name: CATALOG_PORT
+              value: "3011"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3011
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3011
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: default
+spec:
+  selector:
+    app: catalog
+  ports:
+    - port: 3011
+      targetPort: 3011
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ledger
+  template:
+    metadata:
+      labels:
+        app: ledger
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: ledger
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/ledger/src/main.js"]
+          env:
+            - name: LEDGER_PORT
+              value: "3012"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3012
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3012
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger
+  namespace: default
+spec:
+  selector:
+    app: ledger
+  ports:
+    - port: 3012
+      targetPort: 3012
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: house-betting
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: house-betting
+  template:
+    metadata:
+      labels:
+        app: house-betting
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: house-betting
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/house-betting/src/main.js"]
+          env:
+            - name: HOUSE_BETTING_PORT
+              value: "3013"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3013
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3013
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: house-betting
+  namespace: default
+spec:
+  selector:
+    app: house-betting
+  ports:
+    - port: 3013
+      targetPort: 3013
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roster
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: roster
+  template:
+    metadata:
+      labels:
+        app: roster
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: roster
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/roster/src/main.js"]
+          env:
+            - name: ROSTER_PORT
+              value: "3014"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3014
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3014
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: roster
+  namespace: default
+spec:
+  selector:
+    app: roster
+  ports:
+    - port: 3014
+      targetPort: 3014
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: account
+  template:
+    metadata:
+      labels:
+        app: account
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: account
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/account/src/main.js"]
+          env:
+            - name: ACCOUNT_PORT
+              value: "3015"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3015
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3015
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: account
+  namespace: default
+spec:
+  selector:
+    app: account
+  ports:
+    - port: 3015
+      targetPort: 3015
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: notification
+  template:
+    metadata:
+      labels:
+        app: notification
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: notification
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "-r", "./scripts/register-paths.js", "dist/services/apps/notification/src/main.js"]
+          env:
+            - name: NOTIFICATION_PORT
+              value: "3016"
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3016
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3016
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification
+  namespace: default
+spec:
+  selector:
+    app: notification
+  ports:
+    - port: 3016
+      targetPort: 3016
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  namespace: default
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bff
+  template:
+    metadata:
+      labels:
+        app: bff
+    spec:
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: bff
+          image: game-be:latest
+          imagePullPolicy: Never
+          command: ["node", "dist/main.js"]
+          envFrom:
+            - configMapRef:
+                name: game-be
+          ports:
+            - containerPort: 3003
+          readinessProbe:
+            tcpSocket:
+              port: 3003
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    app: bff
+  ports:
+    - port: 3003
+      targetPort: 3003
+      nodePort: 3003

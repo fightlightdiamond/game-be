@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 
-import { ServiceHostModule } from '@bet-herox/service-host';
+import { InternalGuard, ServiceHostModule } from '@bet-herox/service-host';
 
 import { AccountStore } from './account-store';
 import { AccountController } from './account.controller';
@@ -13,4 +13,8 @@ import { LedgerClient } from './ledger-client';
   controllers: [AccountController],
   providers: [AccountStore, LedgerClient, Accounts],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(InternalGuard).forRoutes('*');
+  }
+}

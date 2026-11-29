@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 
-import { ServiceHostModule } from '@bet-herox/service-host';
+import { InternalGuard, ServiceHostModule } from '@bet-herox/service-host';
 
 import { CatalogClient } from './catalog-client';
 import { database, serviceName } from './database';
@@ -21,4 +21,8 @@ import { RosterService } from './roster.service';
     RewardsConsumer,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(InternalGuard).forRoutes('*');
+  }
+}

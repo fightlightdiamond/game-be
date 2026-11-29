@@ -1,27 +1,19 @@
-import { CacheModule, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriverConfig } from '@nestjs/apollo';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 
-// Shared infrastructure
-import { DatabaseModule } from './shared/infrastructure/database/database.module';
-import { QueueModule } from './shared/infrastructure/queue/queue.module';
-import { SharedRedisModule } from './shared/infrastructure/redis/redis.module';
-import { SocketModule } from './shared/infrastructure/socket/socket.module';
-
-// Feature modules
+// Feature modules (BFF edge)
 import { IdentityModule } from './modules/identity/identity.module';
 import { CatalogClientModule } from './modules/catalog-client/catalog-client.module';
-import { CombatModule } from './modules/combat/combat.module';
 import { HouseBettingModule } from './modules/betting/house-betting.module';
 import { RankingModule } from './modules/ranking/ranking.module';
-import { LedgerModule } from './modules/ledger/ledger.module';
 
 // Config
 import GraphqlConfig from './config/graphql.config';
+import { MetricsController } from './metrics.controller';
 
 @Module({
   imports: [
@@ -30,13 +22,9 @@ import GraphqlConfig from './config/graphql.config';
       envFilePath: '.env',
       isGlobal: true,
     }),
-    // Cache (used by GetCurrentHouseMatchQuery via Redis cache)
-    CacheModule.register({ isGlobal: true }),
-    // Event emitter (required for @nestjs/cqrs EventBus integration)
-    EventEmitterModule.forRoot(),
-    // GraphQL (keep same config as before)
+    // GraphQL (keep same config as before until nothing calls hello/signIn/signup)
     GraphQLModule.forRoot<ApolloDriverConfig>(GraphqlConfig.getConfig()),
-    // Mail (keep for email verification feature)
+    // Mail (kept out of the request path)
     MailerModule.forRoot({
       transport: {
         host: 'localhost',
@@ -55,20 +43,13 @@ import GraphqlConfig from './config/graphql.config';
         options: { strict: true },
       },
     }),
-    // Shared infrastructure
-    DatabaseModule,
-    QueueModule,
-    SharedRedisModule,
-    SocketModule,
-    // Feature bounded contexts
+    // Feature bounded contexts (HTTP clients to the 6 services)
     IdentityModule,
-    LedgerModule,
     CatalogClientModule,
-    CombatModule,
     HouseBettingModule,
     RankingModule,
   ],
-  controllers: [],
+  controllers: [MetricsController],
   providers: [],
 })
 export class AppModule {}

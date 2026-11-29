@@ -106,7 +106,7 @@ Handbook lesson 15 and the security notes on secrets and internal calls.
 - Stake requests, errors, and latency are counted. The SLO is the 2-second deadline from step 10.
 - `GET /auth/profile` and service logs do not include the password hash.
 - A service accepts an internal call only with the credential the monolith sends. A body `accountId` alone is not authority.
-- The runbook for a stuck outbox row and for a DLQ replay is `docs/ddd/ops-runbook.md`, written in this step. A DLQ replay uses the original outbox id.
+- The runbook for a stuck outbox row and for a DLQ replay is `docs/operations/ops-runbook.md`, written in this step. A DLQ replay uses the original outbox id.
 
 Done when one failed stake can be followed by its trace id from the HTTP call to the ledger row, a DLQ replay does not create a second effect, and the profile response has no password hash.
 

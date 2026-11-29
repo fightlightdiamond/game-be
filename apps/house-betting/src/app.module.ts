@@ -1,8 +1,8 @@
 import { BullModule } from '@nestjs/bull';
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 
-import { ServiceHostModule } from '@bet-herox/service-host';
+import { InternalGuard, ServiceHostModule } from '@bet-herox/service-host';
 
 import { CatalogClient } from './catalog-client';
 import { database, serviceName } from './database';
@@ -40,4 +40,8 @@ import { OutboxPublisher } from './outbox-publisher';
     OutboxPublisher,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(InternalGuard).forRoutes('*');
+  }
+}
