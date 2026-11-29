@@ -1,20 +1,20 @@
 # Hardening plan
 
-The operator guide for the cutover is written when step 4 is installed. Until then this file is the decision. Backup, the Redis append-only file, the alert webhook, and the on-call sections are [k8s-production-plan.md](k8s-production-plan.md).
+The operator path after the cutover is [k8s-deploy-guide.md](k8s-deploy-guide.md). Backup, the Redis append-only file, the alert webhook, and the on-call sections are [k8s-production-plan.md](k8s-production-plan.md).
 
-Steps 1 to 3 are installed. Step 4 has not been run. The live MySQL, Redis, Kafka, and etcd volumes are still `emptyDir`.
+Steps 1 to 4 are installed. Release `game-be` is the running set. MySQL, Redis, Kafka, and etcd sit on claims. `k8s/` is the earlier set. Applying it again replaces those claims with `emptyDir`.
 
 Raise the public edge, the lab secrets, and the disks the game data sits on. Idempotency keys, the outbox, the inbox, and the fencing token stay where the handbook and the tactical design put them.
 
 This plan does not add a game rule. [k8s-infra-plan.md](k8s-infra-plan.md) stays the authority for the cluster that is running. [k8s-monitoring-plan.md](k8s-monitoring-plan.md) stays the authority for the scrape jobs and the four rules. [../system/bff-plan.md](../system/bff-plan.md) stays the authority for the public routes. This file owns the raise below. Where it maps a status that the BFF plan left at HTTP 500, this file wins for that status only.
 
-## What is low today
+## What was low
 
-The running manifests keep MySQL `root` / `hero`, `JWT_SECRET`, and `INTERNAL_TOKEN` in ConfigMap `game-be`. Redis has no password. CORS is open, and `joinRoom` accepts any room from a socket with no JWT. Grafana's installed password is `admin`. There is no rate limit and no Alertmanager.
+Before these steps, the manifests kept MySQL `root` / `hero`, `JWT_SECRET`, and `INTERNAL_TOKEN` in ConfigMap `game-be`. Redis had no password. CORS was open, and `joinRoom` accepted any room from a socket with no JWT. Grafana's installed password was `admin`. There was no rate limit and no Alertmanager.
 
-MySQL, Redis, Kafka, and etcd use `emptyDir`. Replacing one of those pods drops the lab users, matches, and balances. Each game process is one replica.
+MySQL, Redis, Kafka, and etcd used `emptyDir`. Replacing one of those pods dropped the lab users, matches, and balances. Each game process is one replica.
 
-The chart at `deploy/helm/game-be` already has Secret objects and `persistence.enabled: true`. It is not installed. Installing it over the current pods would replace the emptyDir volumes with empty claims.
+The chart at `deploy/helm/game-be` already had Secret objects and `persistence.enabled: true`. Step 4 installed it. That install replaced the emptyDir volumes with empty claims.
 
 ## What stays
 
@@ -26,7 +26,7 @@ The chart at `deploy/helm/game-be` already has Secret objects and `persistence.e
 - Prometheus retention stays 6 hours.
 - `database_up` stays the database signal. mysqld_exporter, redis_exporter, and Kafka lag stay out.
 - Handbook step 13 stays design-only.
-- Steps 1 to 3 leave the current emptyDir pods running. Step 4 is the only step that deletes them, and only after an explicit yes.
+- Steps 1 to 3 left the emptyDir pods in place. Step 4 replaced them after an explicit yes.
 
 ## Step 1. Public edge
 
@@ -57,7 +57,7 @@ A second replica would not share the counter. The replica count stays 1.
 
 `email` must be an email address. `password` must be at least 8 characters. A failure is HTTP 422 from the existing ValidationPipe, before the account service is called.
 
-### Statuses left at HTTP 500
+### Statuses mapped off HTTP 500
 
 Map these in the existing clients. The body is the body the service already returned:
 

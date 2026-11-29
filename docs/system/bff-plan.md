@@ -30,7 +30,7 @@ There is one HTTP client and one socket client. A web BFF and a mobile BFF are t
 
 ## The edge today
 
-The process on port 3003 already proxies the live routes. It also still boots GraphQL, mail, a combat module, a CQRS socket gateway, and its own database module. Those are not on the live game path. The live socket emitter is the notification service. The monolith gateway listens for in-process events that house betting no longer publishes here.
+The process on port 3003 proxies the live routes. It boots GraphQL and mail. Mail stays off the request path. The live socket emitter is the notification service. [dead-code-plan.md](./dead-code-plan.md) removed the combat module, the CQRS socket gateway, and the database module.
 
 | Public route | Who is the caller | Service |
 |---|---|---|
@@ -165,9 +165,7 @@ Done when each write still reaches one service, the account id still comes from 
 
 ### Step 4. One socket origin
 
-Today the live client connects to notification on port 3016. The socket on port 3003 is the CQRS gateway. House betting no longer publishes the events that gateway listens for, so a client on 3003 does not receive `betting`, `matching`, or `reward`. `src/socket` listens on port 3333 and is not imported by the application module, so it is not running.
-
-The client connects to the public process on port 3003. That process proxies the socket.io connection to notification. Notification still emits. The BFF does not emit `betting`, `matching`, or `reward`, and it does not open a match when a client joins. `joinRoom` still answers with the room string. Do not emit `joinedRoom`. The socket still has no JWT. CORS stays open.
+The client connects to the public process on port 3003. That process proxies the socket.io connection to notification. [dead-code-plan.md](./dead-code-plan.md) removed the CQRS gateway and the process on port 3333. Notification still emits. The BFF does not emit `betting`, `matching`, or `reward`, and it does not open a match when a client joins. `joinRoom` still answers with the room string. Do not emit `joinedRoom`. The socket still has no JWT. CORS stays open.
 
 Payloads stay the ones notification already sends. `betting` carries `matchId`, `fighters`, and `openedAt`. `matching` carries `matchId`, `winnerId`, `turns`, and `phase`. `reward` carries `matchId` and `payouts`.
 
@@ -177,7 +175,7 @@ Done when a client joined through port 3003 receives one `betting` event for a n
 
 ### Step 5. Slim the boot
 
-After steps 1 to 4, remove from this process only what no public route and no socket uses: the in-process combat path, the CQRS socket gateway, and game writes to `bet_herox`. `src/socket` is already off the boot path. Leave it unloaded.
+[dead-code-plan.md](./dead-code-plan.md) removed the in-process combat path, the CQRS socket gateway, and the database module that wrote `bet_herox`.
 
 Keep GraphQL registered until nothing calls `hello`, `signIn`, or `signup`. Do not add types to it. Keep mail out of the request path.
 

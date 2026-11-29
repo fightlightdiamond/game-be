@@ -33,6 +33,7 @@ How that model is split across processes. [distributed-v2.md](./system/distribut
 | [Move order](./system/distributed-v2-plan.md) | The order of that move |
 | [Handbook](./system/handbook-coverage-plan.md) | Deadline, trace, and the internal token |
 | [BFF](./system/bff-plan.md) | The public edge |
+| [Dead code](./system/dead-code-plan.md) | Which unloaded trees to delete |
 | [UML diagrams](./system/uml.md) | Architecture, aggregate, state, and sequence diagrams |
 
 ## 3. Operations
@@ -45,7 +46,7 @@ How to run the cluster. A guide is the thing you do. The plan next to it is why.
 | [Monitoring](./operations/k8s-monitoring-guide.md) | [Monitoring plan](./operations/k8s-monitoring-plan.md) |
 | [Runbook](./operations/ops-runbook.md) | Replay a stuck outbox row |
 
-The next raise of the public edge, secrets, and disks is the [hardening plan](./operations/k8s-hardening-plan.md). It has no guide until the cutover is installed. The dump, the Redis append-only file, and the on-call page after that cutover are the [production plan](./operations/k8s-production-plan.md). That plan is the local lab. It has no guide until its steps are installed.
+The public edge, secrets, and disks are installed. The record of that raise is the [hardening plan](./operations/k8s-hardening-plan.md). The dump, the Redis append-only file, and the on-call page are the [production plan](./operations/k8s-production-plan.md). Both are installed on this minikube. The operator path is the deploy guide and the runbook.
 
 ## 4. Version 1 record
 

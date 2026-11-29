@@ -32,7 +32,7 @@ export class GemController {
   @ApiOperation({
     summary: 'Spend gems toward the next level of that type',
     description:
-      'A gems refusal stays HTTP 500. gained is whether the next level was reached.',
+      'A gems refusal is HTTP 409. gained is whether the next level was reached.',
   })
   @ApiCreatedResponse({ type: GemLevelUpView })
   @ApiResponse({ status: 409, description: 'Roster refused the gems.' })

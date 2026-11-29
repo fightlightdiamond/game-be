@@ -1,6 +1,7 @@
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
 export default withMermaid({
+  base: process.env.GITHUB_PAGES === 'true' ? '/game-be/' : '/',
   title: 'bet-herox',
   description: 'Running model, service cut, and operations',
   lang: 'en',
@@ -30,6 +31,7 @@ export default withMermaid({
           { text: 'Move order', link: '/system/distributed-v2-plan' },
           { text: 'Handbook', link: '/system/handbook-coverage-plan' },
           { text: 'BFF', link: '/system/bff-plan' },
+          { text: 'Dead code', link: '/system/dead-code-plan' },
           { text: 'UML diagrams', link: '/system/uml' },
         ],
       },
@@ -59,7 +61,10 @@ export default withMermaid({
       },
       {
         text: 'Snapshot',
-        items: [{ text: 'Evaluation', link: '/record/ddd-evaluation' }],
+        items: [
+          { text: 'Evaluation', link: '/record/ddd-evaluation' },
+          { text: 'SA Learning Roadmap', link: '/record/sa-learning-roadmap' },
+        ],
       },
     ],
     search: { provider: 'local' },

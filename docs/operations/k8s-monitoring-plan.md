@@ -125,7 +125,7 @@ Panels:
 - Mean stake latency, from `stake_latency_ms_sum` and `stake_requests_total`.
 - etcd has a leader, from the etcd metric `etcd_server_has_leader`.
 
-Prometheus evaluates four rules. They appear in the Prometheus UI. Nothing pages anyone.
+Prometheus evaluates four rules. They appear in the Prometheus UI. Alertmanager posts them to the `oncall` receiver. That delivery is [k8s-production-plan.md](k8s-production-plan.md).
 
 | Rule | Fires when |
 |---|---|
@@ -150,4 +150,4 @@ Prometheus evaluates four rules. They appear in the Prometheus UI. Nothing pages
 - The kube-prometheus-stack umbrella, node-exporter, or a second Grafana.
 - A public BFF route for `/metrics`, `/stakes/red`, or `/stakes/meter`.
 - A change to payout, the level-up fee, the login grant, the socket names, or handbook step 13.
-- Recreating minikube, deleting the current pod disks, or moving the game volumes from `emptyDir` to a claim.
+- Recreating minikube, or moving the game volumes. That move is the cutover in [k8s-hardening-plan.md](k8s-hardening-plan.md), and it has been run.

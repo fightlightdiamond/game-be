@@ -64,7 +64,7 @@ export class OwnedHeroController {
   @ApiOperation({
     summary: 'Pay the level-up fee and raise the level',
     description:
-      'No body. :id is the owned-hero id. An insufficient or missing ledger balance stays HTTP 500.',
+      'No body. :id is the owned-hero id. An insufficient ledger balance is HTTP 409. A missing balance is HTTP 404.',
   })
   @ApiParam({ name: 'id', description: 'Owned-hero id.' })
   @ApiCreatedResponse({ type: OwnedHeroView })
@@ -80,7 +80,7 @@ export class OwnedHeroController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Set the point split',
-    description: 'A split past the level cap stays HTTP 500.',
+    description: 'A split past the level cap is HTTP 409.',
   })
   @ApiParam({ name: 'id', description: 'Owned-hero id.' })
   @ApiCreatedResponse({ type: OwnedHeroView })

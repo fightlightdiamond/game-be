@@ -1,6 +1,6 @@
 # Production operation plan
 
-The operator guide for this work is written when the steps below are installed. Until then this file is the decision.
+The operator path for a stuck row and a page is [ops-runbook.md](ops-runbook.md). This file is the record of the lab.
 
 Steps 1 to 5 are installed on this minikube. Release `game-be` is revision 2. MySQL, Redis, Kafka, etcd, and the backup sit on claims. A sign-up survived a MySQL pod delete. Redis append-only kept a key across a pod delete. A flushed queue left a match `Open`, and `POST /clock/grant` plus reveal and settle finished it. Replaying that `RewardsPaid` left the balance unchanged. `betting.public` survived a Kafka pod delete. `INTERNAL_TOKEN` was rotated: the previous value is rejected and the value in `deploy/helm/game-be/values.local.yaml` is accepted. Release `monitoring` is revision 6. Alertmanager uses claim `alertmanager-data` and posts to the `oncall` Service named in `deploy/helm/monitoring/values.local.yaml`. A firing `ProcessDown` arrived there. A Grafana sign-in with `admin` / `admin` fails. The runbook sections are in [ops-runbook.md](ops-runbook.md).
 

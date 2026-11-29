@@ -1,6 +1,6 @@
 # Operations
 
-Internal calls send `x-internal-token`. The value is `INTERNAL_TOKEN`, or `bet-herox-internal` when that variable is unset. `GET /health` stays open. A body `accountId` does not authorize the call.
+Internal calls send `x-internal-token`. The running value is `INTERNAL_TOKEN` from Secret `game-be`. The process uses `bet-herox-internal` only when that variable is unset. `GET /health` stays open. A body `accountId` does not authorize the call.
 
 A stake's trace id is the `x-trace-id` header. `POST /bets` creates one and sends it to house betting. House betting stores it on the stake saga and sends it on the ledger debit. The ledger writes `ledger_traces` for that id, including a refused debit that stores no idempotency key and no `ledger_events` row. The HTTP response carries the same `traceId`.
 
@@ -38,7 +38,7 @@ Replay with the original outbox id. A new id is a new effect. The body is the or
 ```bash
 curl -s -X POST http://127.0.0.1:3013/outbox/replay \
   -H 'content-type: application/json' \
-  -H 'x-internal-token: bet-herox-internal' \
+  -H 'x-internal-token: <current internal token>' \
   -d '{"outboxId":<outbox id>,"kind":"RewardsPaid","attempt":0,"traceId":"<trace>","body":<original payload>}'
 ```
 

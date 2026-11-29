@@ -17,7 +17,7 @@
 
 Mỗi vòng học kéo dài theo 4 pha (có thể làm trong 1–2 buổi):
 
-1. **Pha 1 — Soi Repo (5–10 phút):** Đọc đúng các file được chỉ định để nắm ngữ cảnh và luồng dữ liệu thật.
+1. **Pha 1 — Soi Repo (tối đa 15 phút):** Chỉ đọc đúng 2–3 file trọng tâm được chỉ định để nắm luồng dữ liệu thật, không sa đà đọc toàn bộ repo.
 2. **Pha 2 — Q&A (3–5 câu):** Trả lời các câu hỏi mở về *"Tại sao thiết kế như vậy?"* và *"Nếu đổi ngược lại thì sao?"*.
 3. **Pha 3 — Trắc Nghiệm Tình Huống (2–3 câu):** Chọn phương án xử lý cho các tình huống thực tế và giải thích lý do.
 4. **Pha 4 — Thực Hành & Review (1 bài tập tổng hợp):** Làm bài tập (Mini-ADR / Thiết kế / Coding / Debug / Test) rồi gửi để review chéo.
@@ -50,6 +50,7 @@ Mỗi vòng học kéo dài theo 4 pha (có thể làm trong 1–2 buổi):
 * **Tài liệu & Code cần soi:**
   * `docs/system/distributed-v2.md`, `docs/system/bff-plan.md`, `docs/system/uml.md`
   * `libs/contracts`, `libs/public-bus`, `libs/ledger-stream`, `libs/match-stream`, `libs/service-host`
+  * `apps/notification/src/public-event.consumer.ts`, `apps/notification/src/game.gateway.ts`
   * `src/modules/account-client`, `src/modules/catalog-client`, `src/modules/house-betting-client`, `src/modules/roster-client`
 * **Trọng tâm Q&A:**
   * BFF trong `src/` giải quyết vấn đề gì cho client (web/mobile) mà không để client gọi thẳng vào `apps/*`?
@@ -66,9 +67,11 @@ Mỗi vòng học kéo dài theo 4 pha (có thể làm trong 1–2 buổi):
 
 * **Mục tiêu SA:** Xử lý bài toán kinh điển của backend game/tài chính: tránh mất tiền, tránh trừ tiền 2 lần, xử lý tranh chấp đồng thời (race condition) và lỗi mạng.
 * **Tài liệu & Code cần soi:**
-  * `apps/ledger`, `apps/house-betting`
+  * `apps/house-betting/src/outbox-publisher.ts`, `apps/house-betting/src/retry.ts` (Outbox & Retry pattern)
+  * `apps/house-betting/src/etcd-clock.ts`, `apps/house-betting/src/match-clock.ts` (Distributed Clock / Deadline)
+  * `apps/notification/src/kafka-inbox.ts`, `apps/notification/src/emitted-store.ts` (Inbox & Deduplication)
+  * `apps/ledger/src/rewards-consumer.ts`, `apps/ledger/src/ledger-accounts.ts`
   * `libs/ledger-stream`, `libs/stake-pressure`, `libs/deadline`
-  * `src/modules/betting`, `src/modules/ledger`
 * **Trọng tâm Q&A:**
   * Nếu user bấm nút "Đặt cược" 2 lần liên tiếp trong 100ms (double-click hoặc retry do mạng lag), hệ thống chống trừ tiền 2 lần bằng cách nào (Idempotency Key)?
   * Nếu `house-betting` ghi nhận cược thành công, gọi `ledger` trừ tiền thành công, nhưng mạng đứt trước khi `house-betting` nhận response thì giải quyết ra sao?
@@ -103,6 +106,8 @@ Mỗi vòng học kéo dài theo 4 pha (có thể làm trong 1–2 buổi):
 * **Mục tiêu SA:** Đảm bảo hệ thống sống sót trên production: bảo vệ tài nguyên, đo lường sức khỏe, xử lý sự cố và deploy an toàn trên Kubernetes.
 * **Tài liệu & Code cần soi:**
   * `src/rate-limit.ts`, `src/cors-origin.ts`, `src/metrics.ts`, `src/metrics.controller.ts`
+  * `apps/notification/src/socket-auth.ts` (bảo mật WebSocket ở hệ thống phân tán)
+  * `src/migrations/` và các file `*-tables.ts` trong `apps/` (Schema evolution & zero-downtime migration)
   * `docs/operations/k8s-hardening-plan.md`, `docs/operations/k8s-monitoring-plan.md`, `docs/operations/ops-runbook.md`
   * Thư mục `k8s/`
 * **Trọng tâm Q&A:**

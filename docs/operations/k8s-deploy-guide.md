@@ -10,10 +10,10 @@ One release holds MySQL, Redis, Kafka, a five-member etcd, and seven processes: 
 |---|---|
 | `deploy/helm/game-be` | The release. Chart `game-be`, version `0.1.0`. |
 | `deploy/terraform` | Installs that chart and waits until it is Ready. |
-| `k8s/*.yaml` | The manifests applied on the current minikube. Volumes there are `emptyDir`. |
+| `k8s/*.yaml` | The earlier set. Volumes there are `emptyDir`. The running release is the chart. |
 | `scripts/k8s-up.sh` | Starts minikube and loads images, then applies `k8s/`. It is the local bootstrap, and it is not the release. |
 
-The Helm chart is the deployment. Terraform calls the same chart. `kubectl apply -f k8s/` reapplies the set that is already on this machine.
+The Helm chart is the deployment. Terraform calls the same chart. `kubectl apply -f k8s/` reapplies the earlier set and replaces the claims with `emptyDir`.
 
 ## What a release contains
 
@@ -31,9 +31,9 @@ The Helm chart is the deployment. Terraform calls the same chart. `kubectl apply
 | notification | Deployment | `notification:3016` | ClusterIP |
 | bff | Deployment | `bff:3003` | `127.0.0.1:3003` |
 
-MySQL user is `root`, password `hero`. Redis has no password and uses database 0. `DB_SYNCHRONIZE` stays `false`. The internal token is `bet-herox-internal`. `JWT_SECRET` is `jwtsecret@123`.
+The running release uses MySQL user `game`. Root stays in Secret `mysql-root` and is the account for host port `33068`. Redis requires a password. `DB_SYNCHRONIZE` stays `false`. The app password, the Redis password, `JWT_SECRET`, and `INTERNAL_TOKEN` are in `deploy/helm/game-be/values.local.yaml`, which is not committed.
 
-In the chart, passwords and `JWT_SECRET` live in Secret `game-be`. The other settings live in ConfigMap `game-be`. Pods do not read the host `.env`.
+In the chart, those values live in Secret `game-be`, except the root password, which lives in Secret `mysql-root`. The other settings live in ConfigMap `game-be`. Pods do not read the host `.env`.
 
 Kafka in the cluster uses the INTERNAL listener on `29092`. Host clients use the EXTERNAL listener on `9092`. `CLUSTER_ID` is `MkU3OEVBNTcwNTJENDM2Qk` and stays fixed for the life of a Kafka data directory.
 
@@ -88,12 +88,10 @@ minikube ssh -- docker tag redis:latest redis:c88d347edef6
 
 ## 3. Install the release
 
-Install on a cluster that does not already hold these objects from `kubectl apply -f k8s/`. The names match (`mysql`, `redis`, `kafka`, `etcd`, `catalog`, `ledger`, `house-betting`, `roster`, `account`, `notification`, `bff`, ConfigMap `game-be`). Helm adopts a name by replacing the object. On the current minikube that replacement swaps `emptyDir` for a PersistentVolumeClaim and drops the files in the running pods.
-
-Fresh cluster, persistent disks:
+This minikube already runs release `game-be`. A fresh cluster installs it with the local values file. The committed chart refuses empty secrets and the lab values `hero`, `jwtsecret@123`, and `bet-herox-internal`.
 
 ```sh
-helm upgrade --install game-be deploy/helm/game-be
+helm upgrade --install game-be deploy/helm/game-be -f deploy/helm/game-be/values.local.yaml
 ```
 
 Same install through Terraform:
@@ -103,32 +101,20 @@ terraform -chdir=deploy/terraform init
 terraform -chdir=deploy/terraform apply
 ```
 
-Terraform reads `~/.kube/config`, context `minikube`, namespace `default`. It sets `wait = true` and `timeout = 900`.
+Terraform reads `~/.kube/config`, context `minikube`, namespace `default`. It sets `wait = true` and `timeout = 900`. That apply installs release `monitoring` as well. Both releases are already installed here. A code change uses the Helm upgrade in section 6.
 
-Match the running volumes when the cluster already has data in `emptyDir`:
+`k8s/` is the earlier set. Applying it on this machine replaces the claims with `emptyDir` and puts the lab passwords back in ConfigMap `game-be`. Leave the running release on the chart. The cutover record is [k8s-hardening-plan.md](k8s-hardening-plan.md). The dump and the on-call page are [k8s-production-plan.md](k8s-production-plan.md).
 
-```sh
-helm upgrade --install game-be deploy/helm/game-be --set persistence.enabled=false
-```
-
-That still replaces objects Helm does not own. Take it on a fresh apply, or accept the replacement.
-
-Check the render before an install:
+Check the render before an install. Without the local values file, `helm template` fails on the empty secrets:
 
 ```sh
-helm lint deploy/helm/game-be
-helm template game-be deploy/helm/game-be
+helm lint deploy/helm/game-be -f deploy/helm/game-be/values.local.yaml
+helm template game-be deploy/helm/game-be -f deploy/helm/game-be/values.local.yaml
 ```
 
-## 4. The set already on this minikube
+## 4. The release on this minikube
 
-This machine's cluster was applied from `k8s/`. Re-applying that set keeps the current volumes:
-
-```sh
-kubectl apply -f k8s/mysql.yaml -f k8s/redis.yaml -f k8s/kafka.yaml -f k8s/etcd.yaml -f k8s/apps.yaml
-```
-
-Those files keep passwords in ConfigMap `game-be` and use `emptyDir`. The chart moves passwords into Secret `game-be` and uses claims. Leave this cluster on `k8s/` until a fresh install is the goal. That install is [k8s-hardening-plan.md](k8s-hardening-plan.md). The dump and the on-call page after it are [k8s-production-plan.md](k8s-production-plan.md).
+Release `game-be` is installed from `deploy/helm/game-be` with `deploy/helm/game-be/values.local.yaml`. MySQL, Redis, Kafka, and etcd use claims. A backup CronJob writes the six schemas to claim `mysql-backup`. Redis runs with `--appendonly yes`.
 
 ## 5. Confirm it is up
 
@@ -141,7 +127,7 @@ kubectl rollout status statefulset/etcd
 
 Fifteen pods should be Ready: mysql, redis, kafka, etcd-0 through etcd-4, and the seven game Deployments.
 
-From the host, with the BFF published on `3003`:
+From the host, port-forward `svc/bff` to local port `3003` when that port is not published on the minikube container:
 
 ```sh
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3003/api/matches/current
@@ -149,9 +135,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3003/api/matches/curre
 
 `200` means the BFF reached house betting. A body with no open match is still `200`.
 
-MySQL from the host: `127.0.0.1:33068`, user `root`, password `hero`. Redis: `PING` on `127.0.0.1:63791` returns `PONG`. Kafka: a client on `127.0.0.1:9092` sees the broker. etcd: `GET /health` on `2379`, `2479`, `2579`, `2679`, and `2779`.
+MySQL from the host: `127.0.0.1:33068`, user `root`, password from `mysqlRootPassword` in `deploy/helm/game-be/values.local.yaml`. Redis on `127.0.0.1:63791` answers `PING` only with the Redis password from that same file. A `PING` without it fails. Kafka: a client on `127.0.0.1:9092` sees the broker. etcd: `GET /health` on `2379`, `2479`, `2579`, `2679`, and `2779`.
 
-`scripts/k8s-smoke.sh` runs those checks. The host needs `mysql`, `redis-cli`, `kcat`, and `etcdctl` for that script. A missing client is a missing CLI, and the Service can still be Ready.
+`scripts/k8s-smoke.sh` reads the MySQL root password and the Redis password from `deploy/helm/game-be/values.local.yaml`. The host needs `mysql`, `redis-cli`, `kcat`, and `etcdctl`. A missing client is a missing CLI, and the Service can still be Ready.
 
 ## 6. Ship a code change
 
@@ -163,7 +149,7 @@ kubectl rollout restart deployment/catalog deployment/ledger deployment/house-be
   deployment/roster deployment/account deployment/notification deployment/bff
 ```
 
-On a Helm release, `helm upgrade --install game-be deploy/helm/game-be` rolls the same Deployments after the image is loaded. `imagePullPolicy: Never` reads the image already on the node, so the build has to finish before the rollout.
+On this release, `helm upgrade game-be deploy/helm/game-be -f deploy/helm/game-be/values.local.yaml` rolls the same Deployments after the image is loaded. `imagePullPolicy: Never` reads the image already on the node, so the build has to finish before the rollout.
 
 A values change (port, storage size, password, image tag) goes through the same Helm command, or through Terraform apply. `CLUSTER_ID` stays the value already written into a Kafka volume.
 

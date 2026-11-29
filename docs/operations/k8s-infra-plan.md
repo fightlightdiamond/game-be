@@ -1,6 +1,6 @@
 # Kubernetes infra plan
 
-Operator steps are in [k8s-deploy-guide.md](k8s-deploy-guide.md). Monitoring steps are in [k8s-monitoring-guide.md](k8s-monitoring-guide.md). The monitoring design is [k8s-monitoring-plan.md](k8s-monitoring-plan.md). The raise of the public edge, secrets, and disks is [k8s-hardening-plan.md](k8s-hardening-plan.md). Backup and the on-call page after that cutover are [k8s-production-plan.md](k8s-production-plan.md).
+Operator steps are in [k8s-deploy-guide.md](k8s-deploy-guide.md). Monitoring steps are in [k8s-monitoring-guide.md](k8s-monitoring-guide.md). The monitoring design is [k8s-monitoring-plan.md](k8s-monitoring-plan.md). The raise of the public edge, secrets, and disks is [k8s-hardening-plan.md](k8s-hardening-plan.md). Backup and the on-call page after that cutover are [k8s-production-plan.md](k8s-production-plan.md). That cutover is installed. Release `game-be` is the running set, and its volumes are claims. This file is the record of the move onto minikube. `k8s/` is the earlier set.
 
 Move the running infrastructure and the seven game processes onto the local minikube cluster. MySQL, Redis, Kafka, and etcd stay reachable on the host ports below. Catalog, ledger, house betting, roster, account, notification, and the public process on port 3003 run as Deployments. Inside the cluster they use Service DNS. The public process is the Service `bff`, NodePort `3003`.
 
@@ -17,7 +17,7 @@ This plan does not add a game rule.
 | Kafka | container `game-be-kafka`, `apache/kafka:3.8.1`, KRaft | `127.0.0.1:9092` |
 | etcd | five containers `etcd-1` … `etcd-5`, image `game-be-etcd` | `127.0.0.1:2379`, `2479`, `2579`, `2679`, `2779` |
 
-`DB_SYNCHRONIZE` stays `false`. The internal token stays `bet-herox-internal`.
+`DB_SYNCHRONIZE` stays `false`. This move kept the internal token `bet-herox-internal`. The production plan rotates it after the cutover, and that rotation is installed.
 
 The live broker is already `game-be-kafka` on `127.0.0.1:9092`. `docker-compose.yml` still maps `9093` and is not the broker this plan replaces. Host clients keep `KAFKA_BROKERS=127.0.0.1:9092`.
 
@@ -201,7 +201,7 @@ In-cluster Kafka clients use the INTERNAL listener. etcd calls go to the headles
 
 ## 7. One release
 
-The files in `k8s/` are the manifests on the running minikube. Their volumes are `emptyDir`.
+The files in `k8s/` were the manifests before the cutover. Their volumes were `emptyDir`. The running release is `deploy/helm/game-be`.
 
 `deploy/helm/game-be` is the release. One install creates MySQL, Redis, Kafka, etcd, the six services, and the BFF. Passwords and `JWT_SECRET` sit in Secret `game-be`. Each data volume is a PersistentVolumeClaim. Each game pod has an init container that waits for the Services it calls, then the process starts. Helm waits until the Deployments are Ready.
 
@@ -226,4 +226,4 @@ terraform -chdir=deploy/terraform apply
 - The 3–2 and 2–2 partition drill inside Kubernetes.
 - Elasticsearch, RabbitMQ, Mailhog, Zookeeper, or Kafdrop.
 - `docker swarm init`, or `DB_SYNCHRONIZE=true`.
-- Switching the running minikube pods from `emptyDir` onto the Helm PersistentVolumeClaims. That replace discards the current pod files. Install the chart on a fresh apply, or keep `persistence.enabled=false` to match the running volumes.
+- The switch from these `emptyDir` volumes onto claims. That switch is the cutover in [k8s-hardening-plan.md](k8s-hardening-plan.md), and it has been run.

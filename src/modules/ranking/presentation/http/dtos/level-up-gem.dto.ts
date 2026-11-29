@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsNumber, Min } from 'class-validator';
-import { GEM_TYPES, GemType } from '../../../domain/gem';
+
+const GEM_TYPES = ['HP', 'ATK', 'DEF', 'CRIT_RATE', 'CRIT_DMG', 'SPD'] as const;
+
+type GemType = typeof GEM_TYPES[number];
 
 export class LevelUpGemDto {
   @ApiProperty({ enum: GEM_TYPES })
