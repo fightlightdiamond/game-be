@@ -27,15 +27,12 @@ describe('gem', () => {
   });
 
   it('is not called from settle', () => {
-    const handler = readFileSync(
-      'src/modules/betting/application/commands/settle-house-match/settle-house-match.handler.ts',
+    const settle = readFileSync(
+      'apps/house-betting/src/house-matches.ts',
       'utf8',
     );
-    const statements = readFileSync(
-      'src/modules/betting/infrastructure/persistence/typeorm/house-match.statements.ts',
-      'utf8',
-    );
-    expect(handler + statements).not.toMatch(
+    const stream = readFileSync('libs/match-stream/src/stream.ts', 'utf8');
+    expect(settle + stream).not.toMatch(
       /FROM gems|INTO gems|droppedType|DropGem/,
     );
   });

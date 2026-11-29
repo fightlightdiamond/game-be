@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { LEDGER, Ledger } from '../../../../ledger/domain/ledger';
 import { OwnedHero } from '../../../domain/owned-hero';
 import { LeaderboardQuery } from '../../../domain/leaderboard.query';
 import { OwnedHeroRepository } from '../../../domain/repositories/owned-hero.repository';
@@ -15,6 +16,8 @@ export class TypeOrmOwnedHeroRepository
   constructor(
     @InjectRepository(OwnedHeroOrmEntity)
     private readonly orm: Repository<OwnedHeroOrmEntity>,
+    @Inject(LEDGER)
+    private readonly ledger: Ledger,
   ) {}
 
   async findById(id: number): Promise<OwnedHero | null> {
@@ -33,18 +36,13 @@ export class TypeOrmOwnedHeroRepository
   }
 
   async levelUp(hero: OwnedHero, fee: number): Promise<OwnedHero> {
-    return this.orm.manager.transaction((manager) =>
-      levelUpIn(
-        (sql, params) => manager.query(sql, params),
-        hero,
-        fee,
-        async (next) => {
-          const saved = await manager
-            .getRepository(OwnedHeroOrmEntity)
-            .save(toOwnedColumns(next));
-          return rowToOwned(saved);
-        },
-      ),
+    return levelUpIn(this.ledger, hero, fee, (next) =>
+      this.orm.manager.transaction(async (manager) => {
+        const saved = await manager
+          .getRepository(OwnedHeroOrmEntity)
+          .save(toOwnedColumns(next));
+        return rowToOwned(saved);
+      }),
     );
   }
 

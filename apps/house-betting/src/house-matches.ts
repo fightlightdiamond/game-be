@@ -1,0 +1,204 @@
+import { Injectable } from '@nestjs/common';
+
+import type { PublishedHero } from '@bet-herox/contracts';
+import {
+  MatchMissing,
+  resumeStake,
+  runPlaceStake,
+  StakeNotAllowed,
+  statisticsFromOpened,
+} from '@bet-herox/match-stream';
+import type { SagaRow, StakeSagaPorts } from '@bet-herox/match-stream';
+
+import { CatalogClient } from './catalog-client';
+import { CombatEngine } from './combat/combat-engine';
+import { Fighter } from './combat/fighter';
+import { MathRandomSource } from './combat/random-source';
+import { TraitRegistry } from './combat/traits';
+import { LedgerClient } from './ledger-client';
+import { MatchStore } from './match-store';
+
+@Injectable()
+export class HouseMatches {
+  private readonly combat = new CombatEngine(
+    new TraitRegistry(),
+    new MathRandomSource(),
+  );
+
+  private onCreated: (matchId: number) => Promise<void> = () =>
+    Promise.resolve();
+
+  constructor(
+    private readonly store: MatchStore,
+    private readonly catalog: CatalogClient,
+    private readonly ledger: LedgerClient,
+  ) {}
+
+  bindCreated(handler: (matchId: number) => Promise<void>): void {
+    this.onCreated = handler;
+  }
+
+  async open(): Promise<{ created: boolean; view: Record<string, unknown> }> {
+    const [home, away] = await this.catalog.pair();
+    const result = this.combat.simulate(freeze(home), freeze(away));
+    const opened = await this.store.open({
+      fighters: [card(home), card(away)],
+      loserId: result.loserId,
+      openedAt: Date.now().toString(),
+      turnNumber: result.turnNumber,
+      turns: JSON.parse(JSON.stringify(result.turns)) as object[],
+      winnerId: result.winnerId,
+    });
+    if (opened.created) {
+      await this.onCreated(opened.matchId);
+    }
+    return { created: opened.created, view: opened.view };
+  }
+
+  async reveal(matchId: number): Promise<void> {
+    await this.store.apply(matchId, {
+      expectedVersion: 0,
+      matchId,
+      type: 'reveal',
+    });
+  }
+
+  async settle(matchId: number): Promise<boolean> {
+    const decision = await this.store.apply(matchId, {
+      expectedVersion: 0,
+      matchId,
+      type: 'settle',
+    });
+    if (decision.kind === 'unchanged') {
+      return false;
+    }
+    if (decision.kind === 'refuse') {
+      throw new Error(decision.message);
+    }
+    await this.open();
+    return true;
+  }
+
+  async placeStake(
+    input: Omit<SagaRow, 'state'>,
+  ): Promise<Omit<SagaRow, 'state'>> {
+    return runPlaceStake(this.ports(), input);
+  }
+
+  async recover(): Promise<void> {
+    const rows = await this.store.recoverable();
+    for (const row of rows) {
+      try {
+        await resumeStake(this.ports(), row);
+      } catch (error) {
+        if (error instanceof StakeNotAllowed || error instanceof MatchMissing) {
+          continue;
+        }
+        const ledgerError = error as { reason?: string };
+        if (
+          ledgerError.reason === 'insufficient' ||
+          ledgerError.reason === 'missing'
+        ) {
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
+
+  async current(): Promise<Record<string, unknown> | null> {
+    return this.store.current();
+  }
+
+  async find(matchId: number): Promise<Record<string, unknown> | null> {
+    return this.store.find(matchId);
+  }
+
+  async statistics(heroId?: number): Promise<Array<Record<string, unknown>>> {
+    const opened = await this.store.openedMatches();
+    return statisticsFromOpened(opened, heroId);
+  }
+
+  async stake(
+    accountId: number,
+    matchId: number,
+  ): Promise<Omit<SagaRow, 'state'> | null> {
+    const row = await this.store.readSaga(matchId, accountId);
+    if (!row || row.state === 'Compensated') {
+      return null;
+    }
+    return {
+      accountId: row.accountId,
+      amount: row.amount,
+      heroId: row.heroId,
+      matchId: row.matchId,
+    };
+  }
+
+  private ports(): StakeSagaPorts {
+    return {
+      appendStake: async (row) => {
+        const decision = await this.store.apply(row.matchId, {
+          accountId: row.accountId,
+          amount: row.amount,
+          expectedVersion: 0,
+          heroId: row.heroId,
+          matchId: row.matchId,
+          type: 'stake',
+        });
+        if (decision.kind === 'append') {
+          return { factPresent: true, outcome: 'accepted' };
+        }
+        if (decision.kind === 'unchanged') {
+          return { factPresent: false, outcome: 'refused' };
+        }
+        if (decision.reason === 'version') {
+          throw new Error(decision.message);
+        }
+        if (
+          decision.message === 'An account places one stake on a house match'
+        ) {
+          return { factPresent: true, outcome: 'accepted' };
+        }
+        return { factPresent: false, outcome: 'refused' };
+      },
+      credit: (accountId, amount, idempotencyKey) =>
+        this.ledger.credit(accountId, amount, idempotencyKey),
+      debit: (accountId, amount, idempotencyKey) =>
+        this.ledger.debit(accountId, amount, idempotencyKey),
+      insertStarted: (row) => this.store.insertSaga(row),
+      mark: (matchId, accountId, state) =>
+        this.store.mark(matchId, accountId, state),
+      readMatch: (matchId) => this.store.load(matchId),
+      readSaga: (matchId, accountId) => this.store.readSaga(matchId, accountId),
+    };
+  }
+}
+
+function card(hero: PublishedHero) {
+  return {
+    element: hero.element,
+    id: hero.id,
+    name: hero.name,
+    position: hero.position,
+  };
+}
+
+function freeze(hero: PublishedHero): Fighter {
+  return new Fighter(
+    hero.id,
+    hero.name,
+    hero.hp,
+    hero.hp,
+    hero.atk,
+    hero.atk,
+    hero.def,
+    hero.def,
+    hero.spd,
+    hero.critRate,
+    hero.critDmg,
+    hero.dodge,
+    hero.effectResistance,
+    hero.intrinsicStatus,
+  );
+}

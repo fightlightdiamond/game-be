@@ -41,7 +41,15 @@ export class AccountOrmEntity {
   @Column({ default: false })
   confirmed: boolean;
 
-  @Column({ type: 'decimal', precision: 50, scale: 0, default: 0 })
+  /** The ledger stream owns this balance. Account saves do not write the column. */
+  @Column({
+    type: 'decimal',
+    precision: 50,
+    scale: 0,
+    default: 0,
+    insert: false,
+    update: false,
+  })
   balance: number;
 
   @CreateDateColumn()

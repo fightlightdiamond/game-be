@@ -64,8 +64,12 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
       return;
     }
     try {
-      await this.ledger.openIfMissing(accountId);
-      await this.ledger.credit(accountId, GRANT_AMOUNT);
+      await this.ledger.openIfMissing(accountId, `open:${accountId}`);
+      await this.ledger.credit(
+        accountId,
+        GRANT_AMOUNT,
+        `login-grant:${accountId}:${today}`,
+      );
     } catch (error) {
       await this.grantedDays.release(accountId, today);
       throw error;

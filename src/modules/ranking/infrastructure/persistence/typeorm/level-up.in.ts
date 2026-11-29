@@ -1,15 +1,13 @@
-import { debitBalance } from '../../../../ledger/infrastructure/typeorm-ledger';
+import { Ledger } from '../../../../ledger/domain/ledger';
 import { OwnedHero } from '../../../domain/owned-hero';
 
-export type Sql = (sql: string, params?: unknown[]) => Promise<unknown>;
-
 export async function levelUpIn(
-  sql: Sql,
+  ledger: Ledger,
   hero: OwnedHero,
   fee: number,
   saveHero: (hero: OwnedHero) => Promise<OwnedHero>,
 ): Promise<OwnedHero> {
-  await debitBalance(sql, hero.accountId, fee);
+  await ledger.debit(hero.accountId, fee, `level-up:${hero.id}:${hero.level}`);
   hero.levelUp();
   return saveHero(hero);
 }

@@ -4,7 +4,6 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriverConfig } from '@nestjs/apollo';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
-import { ScheduleModule } from '@nestjs/schedule';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 // Shared infrastructure
@@ -31,8 +30,6 @@ import GraphqlConfig from './config/graphql.config';
       envFilePath: '.env',
       isGlobal: true,
     }),
-    // Scheduling
-    ScheduleModule.forRoot(),
     // Cache (used by GetCurrentHouseMatchQuery via Redis cache)
     CacheModule.register({ isGlobal: true }),
     // Event emitter (required for @nestjs/cqrs EventBus integration)

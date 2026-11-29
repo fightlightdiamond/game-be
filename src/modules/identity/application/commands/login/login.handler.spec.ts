@@ -54,12 +54,12 @@ describe('LoginHandler', () => {
   function handler(days: Days, steps: string[]) {
     const ledger: Ledger = {
       debit: () => Promise.resolve(),
-      openIfMissing: () => {
-        steps.push('open');
+      openIfMissing: (_id, key) => {
+        steps.push(`open ${key}`);
         return Promise.resolve();
       },
-      credit: (_id, amount) => {
-        steps.push(`credit ${amount}`);
+      credit: (_id, amount, key) => {
+        steps.push(`credit ${amount} ${key}`);
         return Promise.resolve();
       },
     };
@@ -74,7 +74,10 @@ describe('LoginHandler', () => {
     await login.execute(new LoginCommand('a@b.c', 'secret'));
     await login.execute(new LoginCommand('a@b.c', 'secret'));
 
-    expect(steps).toEqual(['open', 'credit 100']);
+    expect(steps).toEqual([
+      'open open:4',
+      'credit 100 login-grant:4:2026-11-28',
+    ]);
   });
 
   it('does not keep the day when the credit fails', async () => {

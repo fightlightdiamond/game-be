@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 import { NestFactory } from '@nestjs/core';
 
 import { ensureDatabase } from '@bet-herox/service-host';

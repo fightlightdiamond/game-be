@@ -1,0 +1,67 @@
+import { createConnection } from 'mysql2/promise';
+
+import type { ServiceDatabase } from '@bet-herox/service-host';
+
+const STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS match_events (
+    match_id int NOT NULL,
+    version int NOT NULL,
+    type varchar(32) NOT NULL,
+    payload json NOT NULL,
+    PRIMARY KEY (match_id, version)
+  )`,
+  `CREATE TABLE IF NOT EXISTS match_snapshots (
+    match_id int NOT NULL,
+    version int NOT NULL,
+    phase varchar(16) NOT NULL,
+    payload json NOT NULL,
+    PRIMARY KEY (match_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS match_seq (
+    id int NOT NULL AUTO_INCREMENT,
+    PRIMARY KEY (id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS public_outbox (
+    id int NOT NULL AUTO_INCREMENT,
+    match_id int NOT NULL,
+    kind varchar(32) NOT NULL,
+    payload json NOT NULL,
+    published_at datetime NULL,
+    PRIMARY KEY (id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS stake_sagas (
+    id int NOT NULL AUTO_INCREMENT,
+    match_id int NOT NULL,
+    account_id int NOT NULL,
+    hero_id int NOT NULL,
+    amount int NOT NULL,
+    state varchar(16) NOT NULL,
+    active_key varchar(64) GENERATED ALWAYS AS (
+      CASE
+        WHEN state = 'Compensated' THEN NULL
+        ELSE CONCAT(match_id, ':', account_id)
+      END
+    ) STORED,
+    PRIMARY KEY (id),
+    UNIQUE KEY one_open_stake (active_key)
+  )`,
+];
+
+export async function ensureMatchTables(
+  database: ServiceDatabase,
+): Promise<void> {
+  const connection = await createConnection({
+    database: database.name,
+    host: database.host,
+    password: database.password,
+    port: database.port,
+    user: database.username,
+  });
+  try {
+    for (const statement of STATEMENTS) {
+      await connection.query(statement);
+    }
+  } finally {
+    await connection.end();
+  }
+}

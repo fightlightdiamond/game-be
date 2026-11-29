@@ -9,25 +9,21 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { PlaceStakeCommand } from '../../application/commands/place-stake/place-stake.command';
-import { GetStakeQuery } from '../../application/queries/get-stake/get-stake.query';
+
 import { JwtGuard } from '../../../identity/infrastructure/auth/jwt.guard';
+import { HouseBettingClient } from '../../../house-betting-client/house-betting-client';
 import { PlaceStakeDto } from './dto/place-stake.dto';
 
 @ApiTags('bets')
 @Controller('bets')
 export class StakeController {
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly queryBus: QueryBus,
-  ) {}
+  constructor(private readonly houseBetting: HouseBettingClient) {}
 
   @UseGuards(JwtGuard)
   @ApiBearerAuth()
@@ -37,13 +33,11 @@ export class StakeController {
   @UsePipes(new ValidationPipe())
   async placeStake(@Request() req, @Body() body: PlaceStakeDto) {
     const accountId: number = req.user.id;
-    return this.commandBus.execute(
-      new PlaceStakeCommand(
-        accountId,
-        body.match_id,
-        body.hero_id,
-        body.amount,
-      ),
+    return this.houseBetting.placeStake(
+      accountId,
+      body.match_id,
+      body.hero_id,
+      body.amount,
     );
   }
 
@@ -54,6 +48,6 @@ export class StakeController {
   @ApiResponse({ status: 200, description: 'Bet retrieved successfully.' })
   async getStake(@Request() req, @Query('matchId') matchId: number) {
     const accountId: number = req.user.id;
-    return this.queryBus.execute(new GetStakeQuery(accountId, +matchId));
+    return this.houseBetting.stake(accountId, +matchId);
   }
 }

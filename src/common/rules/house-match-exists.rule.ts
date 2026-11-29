@@ -4,25 +4,16 @@ import {
   ValidatorConstraintInterface,
 } from 'class-validator';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { HouseMatchOrmEntity } from '../../modules/betting/infrastructure/persistence/typeorm/house-match.orm-entity';
+
+import { HouseBettingClient } from '../../modules/house-betting-client/house-betting-client';
 
 @ValidatorConstraint({ name: 'HouseMatchExists', async: true })
 @Injectable()
 export class HouseMatchExistsRule implements ValidatorConstraintInterface {
-  constructor(
-    @InjectRepository(HouseMatchOrmEntity)
-    private matchRepository: Repository<HouseMatchOrmEntity>,
-  ) {}
+  constructor(private readonly houseBetting: HouseBettingClient) {}
 
   async validate(value: number) {
-    try {
-      await this.matchRepository.findOneByOrFail({ id: value });
-    } catch (e) {
-      return false;
-    }
-    return true;
+    return this.houseBetting.exists(value);
   }
 
   defaultMessage(args: ValidationArguments) {

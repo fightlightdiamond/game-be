@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
-  NotImplementedException,
+  HttpCode,
+  HttpException,
+  HttpStatus,
   Post,
 } from '@nestjs/common';
 
@@ -9,25 +11,119 @@ import type {
   CreditCommand,
   DebitCommand,
   OpenIfMissingCommand,
+  RewardsPaid,
 } from '@bet-herox/contracts';
+
+import { CommandRefused, LedgerAccounts } from './ledger-accounts';
 
 @Controller()
 export class LedgerController {
+  constructor(private readonly accounts: LedgerAccounts) {}
+
   @Post('open-if-missing')
-  openIfMissing(@Body() command: OpenIfMissingCommand): void {
-    void command;
-    throw new NotImplementedException();
+  @HttpCode(HttpStatus.OK)
+  async openIfMissing(
+    @Body() command: OpenIfMissingCommand,
+  ): Promise<{ accepted: true }> {
+    this.requireAccount(command.accountId, command.idempotencyKey);
+    await this.run(() =>
+      this.accounts.openIfMissing(command.accountId, command.idempotencyKey),
+    );
+    return { accepted: true };
   }
 
   @Post('debit')
-  debit(@Body() command: DebitCommand): void {
-    void command;
-    throw new NotImplementedException();
+  @HttpCode(HttpStatus.OK)
+  async debit(@Body() command: DebitCommand): Promise<{ accepted: true }> {
+    this.requireAccount(command.accountId, command.idempotencyKey);
+    this.requireAmount(command.amount);
+    await this.run(() =>
+      this.accounts.debit(
+        command.accountId,
+        command.amount,
+        command.idempotencyKey,
+      ),
+    );
+    return { accepted: true };
+  }
+
+  @Post('rewards-paid')
+  @HttpCode(HttpStatus.OK)
+  async rewardsPaid(@Body() event: RewardsPaid): Promise<{ accepted: true }> {
+    if (!Number.isInteger(event?.matchId) || event.matchId <= 0) {
+      throw new HttpException('matchId is required', HttpStatus.BAD_REQUEST);
+    }
+    for (const payout of event.payouts ?? []) {
+      this.requireAccount(
+        payout.accountId,
+        `payout:${event.matchId}:${payout.accountId}`,
+      );
+      this.requireAmount(payout.payout);
+      await this.run(() =>
+        this.accounts.credit(
+          payout.accountId,
+          payout.payout,
+          `payout:${event.matchId}:${payout.accountId}`,
+        ),
+      );
+    }
+    return { accepted: true };
   }
 
   @Post('credit')
-  credit(@Body() command: CreditCommand): void {
-    void command;
-    throw new NotImplementedException();
+  @HttpCode(HttpStatus.OK)
+  async credit(@Body() command: CreditCommand): Promise<{ accepted: true }> {
+    this.requireAccount(command.accountId, command.idempotencyKey);
+    this.requireAmount(command.amount);
+    await this.run(() =>
+      this.accounts.credit(
+        command.accountId,
+        command.amount,
+        command.idempotencyKey,
+      ),
+    );
+    return { accepted: true };
+  }
+
+  private requireAccount(accountId: number, idempotencyKey: string): void {
+    if (!Number.isInteger(accountId) || accountId <= 0) {
+      throw new HttpException('accountId is required', HttpStatus.BAD_REQUEST);
+    }
+    if (typeof idempotencyKey !== 'string' || idempotencyKey.length === 0) {
+      throw new HttpException(
+        'idempotencyKey is required',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  private requireAmount(amount: number): void {
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw new HttpException(
+        'amount must be a non-negative integer',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  private async run(command: () => Promise<void>): Promise<void> {
+    try {
+      await command();
+    } catch (error) {
+      if (error instanceof CommandRefused) {
+        throw new HttpException(
+          {
+            accountId: error.accountId,
+            amount: error.amount,
+            error: error.reason,
+            message: error.message,
+          },
+          error.reason === 'missing'
+            ? HttpStatus.NOT_FOUND
+            : HttpStatus.CONFLICT,
+        );
+      }
+      throw error;
+    }
   }
 }

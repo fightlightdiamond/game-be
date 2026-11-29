@@ -1,5 +1,4 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { QueryBus } from '@nestjs/cqrs';
 import {
   ApiOperation,
   ApiParam,
@@ -7,14 +6,13 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { GetCurrentHouseMatchQuery } from '../../application/queries/get-current-house-match/get-current-house-match.query';
-import { GetHouseMatchHistoryQuery } from '../../application/queries/get-house-match-history/get-house-match-history.query';
-import { GetHouseMatchStatisticsQuery } from '../../application/queries/get-house-match-statistics/get-house-match-statistics.query';
+
+import { HouseBettingClient } from '../../../house-betting-client/house-betting-client';
 
 @ApiTags('matches')
 @Controller('matches')
 export class HouseMatchController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(private readonly houseBetting: HouseBettingClient) {}
 
   @Get('current')
   @ApiOperation({ summary: 'Get current match' })
@@ -23,7 +21,7 @@ export class HouseMatchController {
     description: 'Current match retrieved successfully.',
   })
   async getCurrent() {
-    return this.queryBus.execute(new GetCurrentHouseMatchQuery());
+    return this.houseBetting.current();
   }
 
   @Get('history')
@@ -35,7 +33,9 @@ export class HouseMatchController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getHistory(@Query('page') page = 1, @Query('limit') limit = 20) {
-    return this.queryBus.execute(new GetHouseMatchHistoryQuery(+page, +limit));
+    void page;
+    void limit;
+    return this.houseBetting.history();
   }
 
   @Get('statistics')
@@ -46,13 +46,8 @@ export class HouseMatchController {
   })
   @ApiQuery({ name: 'heroId', required: false, type: Number })
   @ApiQuery({ name: 'orderBy', required: false, type: String })
-  async getStatistics(
-    @Query('heroId') heroId?: number,
-    @Query('orderBy') orderBy?: string,
-  ) {
-    return this.queryBus.execute(
-      new GetHouseMatchStatisticsQuery(heroId ? +heroId : undefined, orderBy),
-    );
+  async getStatistics(@Query('heroId') heroId?: number) {
+    return this.houseBetting.statistics(heroId ? +heroId : undefined);
   }
 
   @Get(':id')
@@ -60,6 +55,6 @@ export class HouseMatchController {
   @ApiResponse({ status: 200, description: 'Match retrieved successfully.' })
   @ApiParam({ name: 'id', description: 'Match ID' })
   async getById() {
-    return this.queryBus.execute(new GetCurrentHouseMatchQuery());
+    return this.houseBetting.current();
   }
 }

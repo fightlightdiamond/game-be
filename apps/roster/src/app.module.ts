@@ -2,12 +2,16 @@ import { Module } from '@nestjs/common';
 
 import { ServiceHostModule } from '@bet-herox/service-host';
 
+import { CatalogClient } from './catalog-client';
 import { database, serviceName } from './database';
-import { LedgerCommands } from './ledger-commands';
-import { RewardsPaidConsumer } from './rewards-paid.consumer';
+import { LedgerClient } from './ledger-client';
+import { RosterStore } from './roster-store';
+import { RosterController } from './roster.controller';
+import { RosterService } from './roster.service';
 
 @Module({
   imports: [ServiceHostModule.forRoot(serviceName, database)],
-  providers: [LedgerCommands, RewardsPaidConsumer],
+  controllers: [RosterController],
+  providers: [RosterStore, CatalogClient, LedgerClient, RosterService],
 })
 export class AppModule {}

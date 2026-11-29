@@ -1,6 +1,7 @@
 import { InsufficientBalanceException } from '../../../../ledger/domain/insufficient-balance.exception';
+import { Ledger } from '../../../../ledger/domain/ledger';
 import { OwnedHero } from '../../../domain/owned-hero';
-import { levelUpIn, Sql } from './level-up.in';
+import { levelUpIn } from './level-up.in';
 
 function heroAt(level: number): OwnedHero {
   return OwnedHero.reconstitute(
@@ -23,31 +24,36 @@ function heroAt(level: number): OwnedHero {
 }
 
 describe('levelUpIn', () => {
-  it('debits before it raises the level', async () => {
+  it('debits the current level before it raises the level', async () => {
     const hero = heroAt(0);
-    let levelWhenDebited = -1;
-    const sql: Sql = () => {
-      levelWhenDebited = hero.level;
-      return Promise.resolve({ affectedRows: 1 });
+    const keys: string[] = [];
+    const ledger: Ledger = {
+      debit: (_accountId, _amount, key) => {
+        keys.push(key);
+        return Promise.resolve();
+      },
+      credit: () => Promise.resolve(),
+      openIfMissing: () => Promise.resolve(),
     };
 
-    const saved = await levelUpIn(sql, hero, 2, (next) =>
+    const saved = await levelUpIn(ledger, hero, 2, (next) =>
       Promise.resolve(next),
     );
 
-    expect(levelWhenDebited).toBe(0);
+    expect(keys).toEqual(['level-up:9:0']);
     expect(saved.level).toBe(1);
   });
 
   it('leaves the level unchanged when the debit fails', async () => {
     const hero = heroAt(0);
-    const sql: Sql = () =>
-      Promise.resolve({
-        affectedRows: 0,
-      });
+    const ledger: Ledger = {
+      debit: () => Promise.reject(new InsufficientBalanceException(4, 2)),
+      credit: () => Promise.resolve(),
+      openIfMissing: () => Promise.resolve(),
+    };
 
     await expect(
-      levelUpIn(sql, hero, 2, () => Promise.reject(new Error('save'))),
+      levelUpIn(ledger, hero, 2, () => Promise.reject(new Error('save'))),
     ).rejects.toBeInstanceOf(InsufficientBalanceException);
     expect(hero.level).toBe(0);
   });
