@@ -60,6 +60,12 @@ const STATEMENTS = [
     PRIMARY KEY (id),
     UNIQUE KEY one_open_level (active_key)
   )`,
+  `CREATE TABLE IF NOT EXISTS inbox (
+    outbox_id int NOT NULL,
+    effect_key varchar(255) NOT NULL,
+    disposition varchar(16) NOT NULL,
+    PRIMARY KEY (outbox_id, effect_key)
+  )`,
   `CREATE TABLE IF NOT EXISTS gem_drops (
     payout_key varchar(255) NOT NULL,
     account_id int NOT NULL,

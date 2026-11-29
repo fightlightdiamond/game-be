@@ -2,6 +2,11 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
 import type { PublishedHero, RewardsPaid } from '@bet-herox/contracts';
 import {
+  InvalidPublicRecord,
+  PublicRecord,
+  rewardPayouts,
+} from '@bet-herox/public-bus';
+import {
   allocateStats,
   droppedType,
   OwnedHeroForbidden,
@@ -231,6 +236,28 @@ export class RosterService implements OnModuleInit, OnModuleDestroy {
   ): Promise<{ gained: boolean }> {
     const roll = 1 + Math.floor(Math.random() * 100);
     return this.store.levelUpGem(accountId, type, level, spent, roll);
+  }
+
+  async applyPublic(record: PublicRecord): Promise<void> {
+    if (record.kind !== 'RewardsPaid') {
+      return;
+    }
+    const payouts = rewardPayouts(record.body);
+    if (!payouts) {
+      throw new InvalidPublicRecord();
+    }
+    for (const payout of payouts) {
+      const type = droppedType(
+        1 + Math.floor(Math.random() * 100),
+        Math.floor(Math.random() * 6),
+      );
+      await this.store.dropFromOutbox(
+        record.outboxId,
+        `payout:${payout.matchId}:${payout.accountId}`,
+        payout.accountId,
+        type,
+      );
+    }
   }
 
   async rewardsPaid(event: RewardsPaid): Promise<void> {

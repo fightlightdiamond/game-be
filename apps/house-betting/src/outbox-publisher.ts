@@ -1,12 +1,16 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
-import type { RewardsPaid } from '@bet-herox/contracts';
+import { producePublic, type PublicRecord } from '@bet-herox/public-bus';
 
 import { HouseMatches } from './house-matches';
-import { LedgerClient } from './ledger-client';
 import { MatchStore } from './match-store';
-import { NotificationClient } from './notification-client';
-import { RosterClient } from './roster-client';
+import {
+  afterFailure,
+  classifyDeliveryFailure,
+  fullJitter,
+  InvalidPayload,
+  payloadIsValid,
+} from './retry';
 
 @Injectable()
 export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
@@ -16,9 +20,6 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly matches: HouseMatches,
     private readonly store: MatchStore,
-    private readonly ledger: LedgerClient,
-    private readonly roster: RosterClient,
-    private readonly notification: NotificationClient,
   ) {}
 
   onModuleInit(): void {
@@ -42,16 +43,63 @@ export class OutboxPublisher implements OnModuleInit, OnModuleDestroy {
       await this.matches.recover();
       const pending = await this.store.unpublished();
       for (const row of pending) {
-        if (row.kind === 'RewardsPaid') {
-          const paid = row.payload as unknown as RewardsPaid;
-          await this.ledger.rewardsPaid(paid);
-          await this.roster.rewardsPaid(paid);
+        try {
+          await this.deliver(row);
+          await this.store.markPublished(row.id);
+        } catch (error) {
+          await this.hold(row, error);
         }
-        await this.notification.deliver(row.kind, row.payload);
-        await this.store.markPublished(row.id);
       }
     } finally {
       this.working = false;
     }
+  }
+
+  async replay(record: PublicRecord): Promise<void> {
+    if (!Number.isInteger(record.outboxId) || record.outboxId <= 0) {
+      throw new InvalidPayload();
+    }
+    await producePublic({
+      attempt: 0,
+      body: record.body,
+      kind: record.kind,
+      outboxId: record.outboxId,
+    });
+  }
+
+  private async deliver(row: {
+    id: number;
+    kind: string;
+    payload: Record<string, unknown>;
+  }): Promise<void> {
+    if (!payloadIsValid(row.kind, row.payload)) {
+      throw new InvalidPayload();
+    }
+    await producePublic({
+      attempt: 0,
+      body: row.payload,
+      kind: row.kind,
+      outboxId: row.id,
+    });
+  }
+
+  private async hold(
+    row: { attempts: number; id: number },
+    error: unknown,
+  ): Promise<void> {
+    const decision = afterFailure(row.attempts, classifyDeliveryFailure(error));
+    if (decision.disposition === 'pending') {
+      await this.store.schedule(
+        row.id,
+        decision.attempts,
+        fullJitter(decision.attempts, Math.random),
+      );
+      return;
+    }
+    await this.store.setDisposition(
+      row.id,
+      decision.disposition,
+      decision.disposition === 'parked' ? decision.attempts : undefined,
+    );
   }
 }

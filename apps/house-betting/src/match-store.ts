@@ -185,18 +185,26 @@ export class MatchStore {
 
   async unpublished(): Promise<
     Array<{
+      attempts: number;
       id: number;
       kind: PublicMessage['kind'];
       payload: Record<string, unknown>;
     }>
   > {
-    const rows: Array<{ id: number; kind: string; payload: unknown }> =
-      await this.dataSource.query(
-        `SELECT id, kind, payload FROM public_outbox
-         WHERE published_at IS NULL
-         ORDER BY id`,
-      );
+    const rows: Array<{
+      attempts: number;
+      id: number;
+      kind: string;
+      payload: unknown;
+    }> = await this.dataSource.query(
+      `SELECT id, kind, payload, attempts FROM public_outbox
+       WHERE published_at IS NULL
+         AND disposition = 'pending'
+         AND (next_attempt_at IS NULL OR next_attempt_at <= UTC_TIMESTAMP(3))
+       ORDER BY id`,
+    );
     return rows.map((row) => ({
+      attempts: Number(row.attempts),
       id: Number(row.id),
       kind: row.kind as PublicMessage['kind'],
       payload: parseJson(row.payload) as Record<string, unknown>,
@@ -207,6 +215,29 @@ export class MatchStore {
     await this.dataSource.query(
       'UPDATE public_outbox SET published_at = CURRENT_TIMESTAMP WHERE id = ? AND published_at IS NULL',
       [id],
+    );
+  }
+
+  async schedule(id: number, attempts: number, delayMs: number): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE public_outbox
+       SET attempts = ?,
+           next_attempt_at = DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? MICROSECOND)
+       WHERE id = ? AND disposition = 'pending' AND published_at IS NULL`,
+      [attempts, delayMs * 1000, id],
+    );
+  }
+
+  async setDisposition(
+    id: number,
+    disposition: 'parked' | 'quarantined' | 'refused',
+    attempts?: number,
+  ): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE public_outbox
+       SET disposition = ?, attempts = COALESCE(?, attempts), next_attempt_at = NULL
+       WHERE id = ? AND published_at IS NULL`,
+      [disposition, attempts ?? null, id],
     );
   }
 

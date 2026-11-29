@@ -19,9 +19,11 @@
     "noFallthroughCasesInSwitch": false,
     "paths": {
       "@bet-herox/contracts": ["libs/contracts/src/index.ts"],
+      "@bet-herox/deadline": ["libs/deadline/src/deadline.ts"],
       "@bet-herox/ledger-stream": ["libs/ledger-stream/src/stream.ts"],
       "@bet-herox/login-grant": ["libs/login-grant/src/grant.ts"],
       "@bet-herox/match-stream": ["libs/match-stream/src/index.ts"],
+      "@bet-herox/public-bus": ["libs/public-bus/src/bus.ts"],
       "@bet-herox/roster-level": ["libs/roster-level/src/index.ts"],
       "@bet-herox/service-host": ["libs/service-host/src/index.ts"]
     }

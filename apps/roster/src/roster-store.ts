@@ -383,6 +383,39 @@ export class RosterStore {
     });
   }
 
+  async dropFromOutbox(
+    outboxId: number,
+    payoutKey: string,
+    accountId: number,
+    type: GemType | null,
+  ): Promise<void> {
+    await this.transaction(async (runner) => {
+      const existing: unknown[] = await runner.query(
+        'SELECT outbox_id FROM inbox WHERE outbox_id = ? AND effect_key = ? FOR UPDATE',
+        [outboxId, payoutKey],
+      );
+      if (existing[0]) {
+        return;
+      }
+      const inserted: unknown = await runner.query(
+        `INSERT IGNORE INTO gem_drops (payout_key, account_id, gem_type) VALUES (?, ?, ?)`,
+        [payoutKey, accountId, type],
+      );
+      if (affected(inserted) === 1 && type) {
+        await runner.query(
+          `INSERT INTO gems (account_id, type, level, available_num)
+           VALUES (?, ?, 1, 1)
+           ON DUPLICATE KEY UPDATE available_num = available_num + 1`,
+          [accountId, type],
+        );
+      }
+      await runner.query(
+        `INSERT INTO inbox (outbox_id, effect_key, disposition) VALUES (?, ?, 'applied')`,
+        [outboxId, payoutKey],
+      );
+    });
+  }
+
   private async transaction<T>(
     body: (runner: QueryRunner) => Promise<T>,
   ): Promise<T> {

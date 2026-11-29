@@ -2,6 +2,15 @@ import { createConnection } from 'mysql2/promise';
 
 import type { ServiceDatabase } from '@bet-herox/service-host';
 
+const CREATE_INBOX = `
+  CREATE TABLE IF NOT EXISTS inbox (
+    outbox_id int NOT NULL,
+    effect_key varchar(255) NOT NULL,
+    disposition varchar(16) NOT NULL,
+    PRIMARY KEY (outbox_id, effect_key)
+  )
+`;
+
 const CREATE_EMITTED = `
   CREATE TABLE IF NOT EXISTS emitted (
     kind varchar(32) NOT NULL,
@@ -22,6 +31,7 @@ export async function ensureEmittedTables(
   });
   try {
     await connection.query(CREATE_EMITTED);
+    await connection.query(CREATE_INBOX);
   } finally {
     await connection.end();
   }

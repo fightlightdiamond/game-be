@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -10,7 +11,9 @@ import {
   Query,
 } from '@nestjs/common';
 
+import { DeadlineExceeded, parseDeadline } from '@bet-herox/deadline';
 import { MatchMissing, StakeNotAllowed } from '@bet-herox/match-stream';
+import type { PublicRecord } from '@bet-herox/public-bus';
 
 import { HouseMatches } from './house-matches';
 import { LedgerCall } from './ledger-client';
@@ -76,6 +79,7 @@ export class HouseController {
   @Post('stakes')
   @HttpCode(HttpStatus.OK)
   async placeStake(
+    @Headers('x-deadline') deadlineHeader: string | undefined,
     @Body()
     body: {
       accountId: number;
@@ -100,14 +104,23 @@ export class HouseController {
       );
     }
     try {
-      const stake = await this.matches.placeStake({
-        accountId: body.accountId,
-        amount: body.amount,
-        heroId: body.heroId,
-        matchId: body.matchId,
-      });
+      const stake = await this.matches.placeStake(
+        {
+          accountId: body.accountId,
+          amount: body.amount,
+          heroId: body.heroId,
+          matchId: body.matchId,
+        },
+        parseDeadline(deadlineHeader),
+      );
       return { ...stake, id: 0 };
     } catch (error) {
+      if (error instanceof DeadlineExceeded) {
+        throw new HttpException(
+          { error: 'deadline' },
+          HttpStatus.GATEWAY_TIMEOUT,
+        );
+      }
       this.rethrow(error);
     }
   }
@@ -128,6 +141,13 @@ export class HouseController {
   @HttpCode(HttpStatus.OK)
   async publish(): Promise<{ accepted: true }> {
     await this.publisher.publishPending();
+    return { accepted: true };
+  }
+
+  @Post('outbox/replay')
+  @HttpCode(HttpStatus.OK)
+  async replay(@Body() body: PublicRecord): Promise<{ accepted: true }> {
+    await this.publisher.replay(body);
     return { accepted: true };
   }
 

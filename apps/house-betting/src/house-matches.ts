@@ -81,15 +81,16 @@ export class HouseMatches {
 
   async placeStake(
     input: Omit<SagaRow, 'state'>,
+    deadline: number | null = null,
   ): Promise<Omit<SagaRow, 'state'>> {
-    return runPlaceStake(this.ports(), input);
+    return runPlaceStake(this.ports(deadline), input);
   }
 
   async recover(): Promise<void> {
     const rows = await this.store.recoverable();
     for (const row of rows) {
       try {
-        await resumeStake(this.ports(), row);
+        await resumeStake(this.ports(null), row);
       } catch (error) {
         if (error instanceof StakeNotAllowed || error instanceof MatchMissing) {
           continue;
@@ -135,7 +136,7 @@ export class HouseMatches {
     };
   }
 
-  private ports(): StakeSagaPorts {
+  private ports(deadline: number | null): StakeSagaPorts {
     return {
       appendStake: async (row) => {
         const decision = await this.store.apply(row.matchId, {
@@ -165,7 +166,7 @@ export class HouseMatches {
       credit: (accountId, amount, idempotencyKey) =>
         this.ledger.credit(accountId, amount, idempotencyKey),
       debit: (accountId, amount, idempotencyKey) =>
-        this.ledger.debit(accountId, amount, idempotencyKey),
+        this.ledger.debit(accountId, amount, idempotencyKey, deadline),
       insertStarted: (row) => this.store.insertSaga(row),
       mark: (matchId, accountId, state) =>
         this.store.mark(matchId, accountId, state),

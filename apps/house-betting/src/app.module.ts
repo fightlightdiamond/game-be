@@ -11,9 +11,7 @@ import { HouseController } from './house.controller';
 import { LedgerClient } from './ledger-client';
 import { MatchClock, MatchDelayConsumer } from './match-clock';
 import { MatchStore } from './match-store';
-import { NotificationClient } from './notification-client';
 import { OutboxPublisher } from './outbox-publisher';
-import { RosterClient } from './roster-client';
 
 @Module({
   imports: [
@@ -40,8 +38,6 @@ import { RosterClient } from './roster-client';
     MatchClock,
     MatchDelayConsumer,
     OutboxPublisher,
-    RosterClient,
-    NotificationClient,
   ],
 })
 export class AppModule {}

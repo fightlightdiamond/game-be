@@ -53,16 +53,57 @@ export class HouseBettingClient {
     heroId: number,
     amount: number,
   ): Promise<unknown> {
-    const { body, status } = await this.request('/stakes', {
-      accountId,
-      amount,
-      heroId,
-      matchId,
-    });
+    const deadline = Date.now() + 2000;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    let response: Response;
+    try {
+      response = await fetch(`${this.origin}/stakes`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-deadline': String(deadline),
+        },
+        body: JSON.stringify({
+          accountId,
+          amount,
+          heroId,
+          matchId,
+        }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      const name = (error as { name?: string }).name;
+      if (name === 'AbortError' || name === 'TimeoutError') {
+        throw new HttpException(
+          { error: 'deadline' },
+          HttpStatus.GATEWAY_TIMEOUT,
+        );
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await response.text();
+    let body: unknown = null;
+    if (text.length > 0) {
+      try {
+        body = JSON.parse(text) as unknown;
+      } catch {
+        body = text;
+      }
+    }
+    const status = response.status;
     if (status === 200) {
       return body;
     }
     const payload = body as RefusalBody;
+    if (status === 504 && payload?.error === 'deadline') {
+      throw new HttpException(
+        { error: 'deadline' },
+        HttpStatus.GATEWAY_TIMEOUT,
+      );
+    }
     if (payload?.error === 'refused') {
       throw new StakeRefusedException(payload.message ?? 'Stake refused');
     }

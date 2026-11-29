@@ -14,6 +14,15 @@ const CREATE_EVENTS = `
   )
 `;
 
+const CREATE_INBOX = `
+  CREATE TABLE IF NOT EXISTS inbox (
+    outbox_id int NOT NULL,
+    effect_key varchar(255) NOT NULL,
+    disposition varchar(16) NOT NULL,
+    PRIMARY KEY (outbox_id, effect_key)
+  )
+`;
+
 const CREATE_SNAPSHOTS = `
   CREATE TABLE IF NOT EXISTS ledger_snapshots (
     account_id int NOT NULL,
@@ -36,6 +45,7 @@ export async function ensureLedgerTables(
   try {
     await connection.query(CREATE_EVENTS);
     await connection.query(CREATE_SNAPSHOTS);
+    await connection.query(CREATE_INBOX);
   } finally {
     await connection.end();
   }

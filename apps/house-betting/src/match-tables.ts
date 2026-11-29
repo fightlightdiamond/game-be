@@ -27,6 +27,9 @@ const STATEMENTS = [
     kind varchar(32) NOT NULL,
     payload json NOT NULL,
     published_at datetime NULL,
+    attempts int NOT NULL DEFAULT 0,
+    next_attempt_at datetime(3) NULL,
+    disposition varchar(16) NOT NULL DEFAULT 'pending',
     PRIMARY KEY (id)
   )`,
   `CREATE TABLE IF NOT EXISTS stake_sagas (
@@ -47,6 +50,17 @@ const STATEMENTS = [
   )`,
 ];
 
+const OUTBOX_COLUMNS = [
+  'ALTER TABLE public_outbox ADD COLUMN attempts int NOT NULL DEFAULT 0',
+  'ALTER TABLE public_outbox ADD COLUMN next_attempt_at datetime(3) NULL',
+  "ALTER TABLE public_outbox ADD COLUMN disposition varchar(16) NOT NULL DEFAULT 'pending'",
+];
+
+function isDuplicateColumn(error: unknown): boolean {
+  const candidate = error as { code?: string; errno?: number };
+  return candidate.code === 'ER_DUP_FIELDNAME' || candidate.errno === 1060;
+}
+
 export async function ensureMatchTables(
   database: ServiceDatabase,
 ): Promise<void> {
@@ -60,6 +74,15 @@ export async function ensureMatchTables(
   try {
     for (const statement of STATEMENTS) {
       await connection.query(statement);
+    }
+    for (const statement of OUTBOX_COLUMNS) {
+      try {
+        await connection.query(statement);
+      } catch (error) {
+        if (!isDuplicateColumn(error)) {
+          throw error;
+        }
+      }
     }
   } finally {
     await connection.end();

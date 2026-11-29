@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Headers,
   HttpCode,
   HttpException,
   HttpStatus,
@@ -13,6 +14,7 @@ import type {
   OpenIfMissingCommand,
   RewardsPaid,
 } from '@bet-herox/contracts';
+import { parseDeadline } from '@bet-herox/deadline';
 
 import { CommandRefused, LedgerAccounts } from './ledger-accounts';
 
@@ -34,9 +36,15 @@ export class LedgerController {
 
   @Post('debit')
   @HttpCode(HttpStatus.OK)
-  async debit(@Body() command: DebitCommand): Promise<{ accepted: true }> {
+  async debit(
+    @Headers('x-deadline') deadlineHeader: string | undefined,
+    @Body() command: DebitCommand,
+  ): Promise<{ accepted: true }> {
     this.requireAccount(command.accountId, command.idempotencyKey);
     this.requireAmount(command.amount);
+    const deadline = parseDeadline(deadlineHeader);
+    await this.holdDebit(deadline);
+    this.requireDeadline(deadline);
     await this.run(() =>
       this.accounts.debit(
         command.accountId,
@@ -83,6 +91,25 @@ export class LedgerController {
       ),
     );
     return { accepted: true };
+  }
+
+  private requireDeadline(deadline: number | null): void {
+    if (deadline !== null && Date.now() >= deadline) {
+      throw new HttpException(
+        { error: 'deadline' },
+        HttpStatus.GATEWAY_TIMEOUT,
+      );
+    }
+  }
+
+  private async holdDebit(deadline: number | null): Promise<void> {
+    const hold = Number(process.env.LEDGER_DEBIT_HOLD_MS ?? 0);
+    if (deadline === null || !Number.isFinite(hold) || hold <= 0) {
+      return;
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, hold);
+    });
   }
 
   private requireAccount(accountId: number, idempotencyKey: string): void {
