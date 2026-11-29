@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oncall
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: oncall
+  template:
+    metadata:
+      labels:
+        app: oncall
+    spec:
+      enableServiceLinks: false
+      {{- include "monitoring.nodeSelector" . | nindent 6 }}
+      containers:
+        - name: oncall
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - |
+              mkdir -p /data
+              while true; do
+                printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok' | nc -l -p 8080 >> /data/hooks.log
+              done
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oncall
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    app: oncall
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -37,5 +37,18 @@ lerna-debug.log*
 # Docker
 /.docker
 
+# Docs site
+docs/node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+
 # ENV
 .env
+deploy/helm/game-be/values.local.yaml
+deploy/helm/monitoring/values.local.yaml

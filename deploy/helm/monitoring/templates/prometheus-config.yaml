@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus
+  namespace: {{ .Values.namespace }}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    rule_files:
+      - /etc/prometheus/rules/*.yml
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager:9093"]
+    scrape_configs:
+      - job_name: catalog
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["catalog:3011"]
+      - job_name: ledger
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["ledger:3012"]
+      - job_name: house-betting
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["house-betting:3013"]
+      - job_name: roster
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["roster:3014"]
+      - job_name: account
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["account:3015"]
+      - job_name: notification
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["notification:3016"]
+      - job_name: bff
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["bff:3003"]
+      - job_name: etcd
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - etcd-0.etcd:2379
+              - etcd-1.etcd:2379
+              - etcd-2.etcd:2379
+              - etcd-3.etcd:2379
+              - etcd-4.etcd:2379
+      - job_name: kube-state-metrics
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["kube-state-metrics:8080"]
+  game-be.yml: |
+    groups:
+      - name: game-be
+        rules:
+          - alert: ProcessDown
+            expr: up{job=~"catalog|ledger|house-betting|roster|account|notification|bff"} == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: A game process scrape is down
+          - alert: DatabaseDown
+            expr: database_up == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: A service lost its database
+          - alert: StakeDeadline
+            expr: increase(stake_deadline_breaches_total[5m]) > 0
+            labels:
+              severity: warning
+            annotations:
+              summary: A stake passed the 2 second deadline
+          - alert: EtcdNoLeader
+            expr: etcd_server_has_leader == 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: An etcd member has no leader

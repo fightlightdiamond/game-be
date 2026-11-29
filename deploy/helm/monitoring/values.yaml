@@ -1,0 +1,30 @@
+namespace: default
+
+nodeSelector:
+  kubernetes.io/hostname: minikube
+
+imagePullPolicy: IfNotPresent
+
+persistence:
+  enabled: true
+  storageClass: ""
+
+prometheus:
+  image: prom/prometheus:v2.55.1
+  nodePort: 9090
+  retention: 6h
+  storage: 2Gi
+
+grafana:
+  image: grafana/grafana:11.4.0
+  nodePort: 3030
+  adminUser: admin
+  adminPassword: ""
+
+alertmanager:
+  image: prom/alertmanager:v0.27.0
+  webhookUrl: ""
+  storage: 1Gi
+
+kubeStateMetrics:
+  image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.14.0

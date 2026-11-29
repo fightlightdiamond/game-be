@@ -7,20 +7,33 @@ import {
 } from '@nestjs/swagger';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { useContainer, ValidationError } from 'class-validator';
-import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { HttpException, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { corsOrigin } from './cors-origin';
+import { attachSocketProxy } from './shared/infrastructure/socket/socket-proxy';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.enableCors();
-  app.setGlobalPrefix('api');
+  app.enableCors({ origin: corsOrigin() });
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'metrics', method: RequestMethod.GET }],
+  });
+  attachSocketProxy(app);
 
   const config = new DocumentBuilder()
     .addBearerAuth()
-    .setTitle('Bet game hero X')
-    .setDescription('The bet game hero X API description')
-    .setVersion('1.0')
-    .addTag('bet')
+    .setTitle('bet-herox BFF')
+    .setDescription(
+      'Public API of the process on port 3003. Routes are under /api. This UI is /docs. Send Authorization: Bearer <token> where the operation has a lock. The account id is taken from the token.',
+    )
+    .setVersion('2')
+    .addTag('auth')
+    .addTag('heroes')
+    .addTag('matches')
+    .addTag('bets')
+    .addTag('user-heroes')
+    .addTag('elo-matches')
+    .addTag('gems')
     .build();
   const options: SwaggerDocumentOptions = {
     operationIdFactory: (controllerKey: string, methodKey: string) => methodKey,
@@ -45,7 +58,7 @@ async function bootstrap() {
           const validate = validationErrors.map((val: ValidationError) => {
             return { [val.property]: Object.values(val.constraints) };
           });
-          return new BadRequestException(validate);
+          return new HttpException(validate, 422);
         }
       },
     }),

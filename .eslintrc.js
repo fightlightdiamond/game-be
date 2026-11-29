@@ -101,4 +101,39 @@ module.exports = {
     'import/order': 'error',
     'import/newline-after-import': 'error',
   },
+  overrides: [
+    {
+      files: ['apps/**/*.ts', 'libs/**/*.ts'],
+      parserOptions: {
+        project: ['tsconfig.services.json'],
+        sourceType: 'module',
+        tsconfigRootDir: __dirname,
+      },
+      rules: {
+        'import/order': [
+          'error',
+          {
+            groups: [
+              'builtin',
+              'external',
+              'internal',
+              'parent',
+              'sibling',
+              'index',
+            ],
+            pathGroups: [
+              {
+                pattern: '@bet-herox/**',
+                group: 'internal',
+                position: 'before',
+              },
+            ],
+            pathGroupsExcludedImportTypes: ['builtin'],
+            'newlines-between': 'always',
+            alphabetize: { order: 'asc', caseInsensitive: true },
+          },
+        ],
+      },
+    },
+  ],
 };

@@ -1,0 +1,127 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql
+data:
+  01-game-user.sh: |
+    #!/bin/sh
+    set -eu
+    escaped=$(printf '%s' "$MYSQL_APP_PASSWORD" | sed "s/'/''/g")
+    mysql -uroot -p"$MYSQL_ROOT_PASSWORD" <<SQL
+    CREATE DATABASE IF NOT EXISTS bet_catalog;
+    CREATE DATABASE IF NOT EXISTS bet_ledger;
+    CREATE DATABASE IF NOT EXISTS bet_house_betting;
+    CREATE DATABASE IF NOT EXISTS bet_roster;
+    CREATE DATABASE IF NOT EXISTS bet_account;
+    CREATE DATABASE IF NOT EXISTS bet_notification;
+    CREATE USER IF NOT EXISTS 'game'@'%' IDENTIFIED BY '${escaped}';
+    GRANT ALL PRIVILEGES ON bet_catalog.* TO 'game'@'%';
+    GRANT ALL PRIVILEGES ON bet_ledger.* TO 'game'@'%';
+    GRANT ALL PRIVILEGES ON bet_house_betting.* TO 'game'@'%';
+    GRANT ALL PRIVILEGES ON bet_roster.* TO 'game'@'%';
+    GRANT ALL PRIVILEGES ON bet_account.* TO 'game'@'%';
+    GRANT ALL PRIVILEGES ON bet_notification.* TO 'game'@'%';
+    FLUSH PRIVILEGES;
+    SQL
+---
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-data
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.mysql.storage }}
+  {{- include "game-be.storageClass" . | nindent 2 }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+        game-be-net: "true"
+    spec:
+      {{- include "game-be.nodeSelector" . | nindent 6 }}
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-root
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MYSQL_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: game-be
+                  key: MYSQL_PASSWORD
+            - name: MYSQL_ROOT_HOST
+              value: "%"
+          ports:
+            - containerPort: 3306
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD"
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: mysql-init
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: mysql-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: mysql
+spec:
+  type: NodePort
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+      nodePort: {{ .Values.mysql.nodePort }}

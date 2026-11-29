@@ -1,0 +1,160 @@
+namespace: default
+
+# Empty on a multi-node cluster. minikube keeps every pod on the single node.
+nodeSelector:
+  kubernetes.io/hostname: minikube
+
+imagePullPolicy: Never
+
+persistence:
+  enabled: true
+  # Empty uses the cluster default StorageClass.
+  storageClass: ""
+
+wait:
+  image: busybox:1.36
+
+secrets:
+  mysqlRootPassword: ""
+  mysqlAppPassword: ""
+  redisPassword: ""
+  jwtSecret: ""
+  internalToken: ""
+
+corsOrigin: http://127.0.0.1:3003
+
+mysql:
+  image: mysql:9092489f49fb
+  nodePort: 33068
+  storage: 8Gi
+
+redis:
+  image: redis:c88d347edef6
+  nodePort: 63791
+  storage: 1Gi
+
+kafka:
+  image: apache/kafka:3.8.1
+  clusterId: MkU3OEVBNTcwNTJENDM2Qk
+  nodePort: 9092
+  storage: 8Gi
+
+etcd:
+  image: game-be-etcd:latest
+  replicas: 5
+  storage: 1Gi
+  clientNodePorts:
+    - 2379
+    - 2479
+    - 2579
+    - 2679
+    - 2779
+
+app:
+  image: game-be:latest
+
+apps:
+  - name: catalog
+    port: 3011
+    portEnv: CATALOG_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/catalog/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+  - name: ledger
+    port: 3012
+    portEnv: LEDGER_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/ledger/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+      - host: kafka
+        port: 29092
+  - name: house-betting
+    port: 3013
+    portEnv: HOUSE_BETTING_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/house-betting/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+      - host: redis
+        port: 6379
+      - host: kafka
+        port: 29092
+      - host: etcd-0.etcd
+        port: 2379
+  - name: roster
+    port: 3014
+    portEnv: ROSTER_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/roster/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+      - host: kafka
+        port: 29092
+  - name: account
+    port: 3015
+    portEnv: ACCOUNT_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/account/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+  - name: notification
+    port: 3016
+    portEnv: NOTIFICATION_PORT
+    command:
+      - node
+      - -r
+      - ./scripts/register-paths.js
+      - dist/services/apps/notification/src/main.js
+    probe: http
+    wait:
+      - host: mysql
+        port: 3306
+      - host: kafka
+        port: 29092
+  - name: bff
+    port: 3003
+    nodePort: 3003
+    command:
+      - node
+      - dist/main.js
+    probe: tcp
+    wait:
+      - host: catalog
+        port: 3011
+      - host: ledger
+        port: 3012
+      - host: house-betting
+        port: 3013
+      - host: roster
+        port: 3014
+      - host: account
+        port: 3015
+      - host: notification
+        port: 3016

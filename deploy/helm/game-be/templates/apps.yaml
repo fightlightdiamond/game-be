@@ -1,0 +1,89 @@
+{{- range .Values.apps }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ .name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .name }}
+        game-be-net: "true"
+    spec:
+      enableServiceLinks: false
+      {{- include "game-be.nodeSelector" $ | nindent 6 }}
+      {{- if .wait }}
+      initContainers:
+        - name: wait-dependencies
+          image: {{ $.Values.wait.image }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              {{- range .wait }}
+              until nc -z {{ .host }} {{ .port }}; do echo "waiting for {{ .host }}:{{ .port }}"; sleep 2; done
+              {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ .name }}
+          image: {{ $.Values.app.image }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          command:
+            {{- toYaml .command | nindent 12 }}
+          env:
+            {{- if .portEnv }}
+            - name: {{ .portEnv }}
+              value: {{ .port | quote }}
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: game-be
+            - secretRef:
+                name: game-be
+          ports:
+            - containerPort: {{ .port }}
+          readinessProbe:
+            {{- if eq .probe "http" }}
+            httpGet:
+              path: /health
+              port: {{ .port }}
+            initialDelaySeconds: 10
+            {{- else }}
+            tcpSocket:
+              port: {{ .port }}
+            initialDelaySeconds: 5
+            {{- end }}
+            periodSeconds: 5
+            failureThreshold: 24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ .name }}
+spec:
+  {{- if .nodePort }}
+  type: NodePort
+  {{- end }}
+  selector:
+    app: {{ .name }}
+  ports:
+    - port: {{ .port }}
+      targetPort: {{ .port }}
+      {{- if .nodePort }}
+      nodePort: {{ .nodePort }}
+      {{- end }}
+{{- end }}

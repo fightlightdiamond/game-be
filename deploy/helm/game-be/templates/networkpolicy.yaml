@@ -1,0 +1,308 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: game-be-default-deny
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      game-be-net: "true"
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: game-be-dns
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      game-be-net: "true"
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-ingress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: mysql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: catalog
+        - podSelector:
+            matchLabels:
+              app: ledger
+        - podSelector:
+            matchLabels:
+              app: house-betting
+        - podSelector:
+            matchLabels:
+              app: roster
+        - podSelector:
+            matchLabels:
+              app: account
+        - podSelector:
+            matchLabels:
+              app: notification
+      ports:
+        - port: 3306
+    - ports:
+        - port: 3306
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-ingress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: house-betting
+      ports:
+        - port: 6379
+    - ports:
+        - port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka-ingress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: kafka
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ledger
+        - podSelector:
+            matchLabels:
+              app: house-betting
+        - podSelector:
+            matchLabels:
+              app: roster
+        - podSelector:
+            matchLabels:
+              app: notification
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - port: 29092
+        - port: 9093
+    - ports:
+        - port: 9092
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka-egress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: kafka
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - port: 29092
+        - port: 9093
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: etcd-peers
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: etcd
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: etcd
+      ports:
+        - port: 2379
+        - port: 2380
+    - from:
+        - podSelector:
+            matchLabels:
+              app: house-betting
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - port: 2379
+    - ports:
+        - port: 2379
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: etcd
+      ports:
+        - port: 2379
+        - port: 2380
+---
+{{- $clients := list "catalog" "ledger" "house-betting" "roster" "account" "notification" }}
+{{- range $clients }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ . }}-egress
+  namespace: {{ $.Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ . }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mysql
+      ports:
+        - port: 3306
+    {{- if or (eq . "ledger") (eq . "house-betting") (eq . "roster") (eq . "notification") }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - port: 29092
+    {{- end }}
+    {{- if eq . "house-betting" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app: etcd
+      ports:
+        - port: 2379
+    {{- end }}
+---
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: service-ingress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - catalog
+          - ledger
+          - house-betting
+          - roster
+          - account
+          - notification
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: bff
+        - podSelector:
+            matchLabels:
+              app: prometheus
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bff-ingress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: bff
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus
+    - ports:
+        - port: 3003
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bff-egress
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: bff
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - catalog
+                  - ledger
+                  - house-betting
+                  - roster
+                  - account
+                  - notification
+      ports:
+        - port: 3011
+        - port: 3012
+        - port: 3013
+        - port: 3014
+        - port: 3015
+        - port: 3016

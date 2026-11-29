@@ -1,0 +1,154 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd
+  namespace: default
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: etcd
+  ports:
+    - name: client
+      port: 2379
+      targetPort: 2379
+    - name: peer
+      port: 2380
+      targetPort: 2380
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: etcd
+  namespace: default
+spec:
+  serviceName: etcd
+  replicas: 5
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: etcd
+  template:
+    metadata:
+      labels:
+        app: etcd
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: minikube
+      containers:
+        - name: etcd
+          image: game-be-etcd:latest
+          imagePullPolicy: Never
+          ports:
+            - name: client
+              containerPort: 2379
+            - name: peer
+              containerPort: 2380
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              INDEX="${HOSTNAME##*-}"
+              if [ -d /data/member ]; then
+                STATE=existing
+              else
+                STATE=new
+              fi
+              exec etcd \
+                --data-dir /data \
+                --name "etcd-${INDEX}" \
+                --listen-client-urls http://0.0.0.0:2379 \
+                --advertise-client-urls "http://127.0.0.1:$((2379 + INDEX * 100))" \
+                --listen-peer-urls http://0.0.0.0:2380 \
+                --initial-advertise-peer-urls "http://etcd-${INDEX}.etcd:2380" \
+                --initial-cluster "etcd-0=http://etcd-0.etcd:2380,etcd-1=http://etcd-1.etcd:2380,etcd-2=http://etcd-2.etcd:2380,etcd-3=http://etcd-3.etcd:2380,etcd-4=http://etcd-4.etcd:2380" \
+                --initial-cluster-state "${STATE}" \
+                --initial-cluster-token clock-5 \
+                --heartbeat-interval 100 \
+                --election-timeout 1000
+          readinessProbe:
+            exec:
+              command:
+                - etcdctl
+                - --endpoints=http://127.0.0.1:2379
+                - endpoint
+                - health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client-0
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    statefulset.kubernetes.io/pod-name: etcd-0
+  ports:
+    - port: 2379
+      targetPort: 2379
+      nodePort: 2379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client-1
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    statefulset.kubernetes.io/pod-name: etcd-1
+  ports:
+    - port: 2379
+      targetPort: 2379
+      nodePort: 2479
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client-2
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    statefulset.kubernetes.io/pod-name: etcd-2
+  ports:
+    - port: 2379
+      targetPort: 2379
+      nodePort: 2579
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client-3
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    statefulset.kubernetes.io/pod-name: etcd-3
+  ports:
+    - port: 2379
+      targetPort: 2379
+      nodePort: 2679
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd-client-4
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    statefulset.kubernetes.io/pod-name: etcd-4
+  ports:
+    - port: 2379
+      targetPort: 2379
+      nodePort: 2779
