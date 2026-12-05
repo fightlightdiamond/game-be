@@ -57,3 +57,11 @@ One process and one MySQL database. These files stay. Do not edit them to match 
 ## 5. Evaluation snapshot
 
 [The 2026-11-28 review](./record/ddd-evaluation.md). The paths inside it are the paths of that day.
+
+## 6. Local machine
+
+[The 2026-12-05 request-rate record](./record/localhost-1m-rps.md). A trivial body on this Mac. It does not measure the game API.
+
+[The same day: empty response, one MongoDB read, and 10,000 real stakes](./record/mot-trieu-request.md). Why an unspecified million requests is not a one-hour problem, and why an AI does not delete the wait.
+
+[The person who set that question](./record/nguoi-ra-de.md). The title, the empty problem, and the line “don’t think I’m stupid.”
