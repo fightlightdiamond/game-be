@@ -64,6 +64,9 @@ export default withMermaid({
         items: [
           { text: 'Evaluation', link: '/record/ddd-evaluation' },
           { text: 'SA Learning Roadmap', link: '/record/sa-learning-roadmap' },
+          { text: '1 million requests', link: '/record/mot-trieu-request' },
+          { text: 'Empty response record', link: '/record/localhost-1m-rps' },
+          { text: 'The person who set the question', link: '/record/nguoi-ra-de' },
         ],
       },
     ],
