@@ -1,8 +1,8 @@
 # Một triệu request, một giờ, và việc AI không xóa được thời gian chờ
 
-Bản ghi ngày 2026-12-05. Số đo response rỗng nằm ở [localhost-1m-rps.md](./localhost-1m-rps.md). Tài liệu này ghép bài đó, bài đọc MongoDB, và bài đặt cược của hệ thống hiện tại, rồi dùng cả ba để trả lời một kiểu ra đề: “một triệu request gọi tới domain cùng lúc, nghĩ cách trong một giờ”, kèm niềm tin rằng AI làm được mọi việc nên người thì nghỉ hết.
+Bản ghi ngày 2026-12-05. Số đo response rỗng nằm ở [localhost-1m-rps.md](./localhost-1m-rps.md). Tài liệu này ghép bài đó, bài đọc MongoDB, và bài đặt cược của hệ thống hiện tại, rồi dùng cả ba để trả lời một kiểu ra đề: “một triệu request gọi tới domain cùng lúc”, và người ra đề cho một giờ để suy nghĩ, giải cái đề đó, kèm niềm tin rằng AI làm được mọi việc nên người thì nghỉ hết.
 
-Người ra đề không được nêu tên. Họ tự xưng AI engineer, chuyên training, apply AI, và dự án. Thứ bị tháo ở đây là lập luận, vì lập luận còn nằm trên bàn sau khi cuộc cãi nhau kết thúc. Hành vi của chính người ra đề, tách khỏi các con số, nằm ở [nguoi-ra-de.md](./nguoi-ra-de.md) và được tóm ở mục 10.
+A là người ra đề, không được nêu tên. A tự xưng AI engineer, chuyên training, apply AI, và dự án. B là người ngồi cùng bàn. Thứ bị tháo ở đây là lập luận, vì lập luận còn nằm trên bàn sau khi cuộc cãi nhau kết thúc. Hành vi của A, tách khỏi các con số, nằm ở [nguoi-ra-de.md](./nguoi-ra-de.md) và được tóm ở mục 10.
 
 ## Kết luận
 
@@ -14,12 +14,12 @@ AI viết được server, viết được bài đo, viết được chính tài
 |---|---|
 | Trả về ký tự `1`, không đụng dữ liệu | 144.000 request/giây nếu mỗi kết nối chờ response rồi mới gửi tiếp. 2,08 triệu request/giây nếu 16 request đi chung một vòng ghi |
 | Đọc một bản ghi `user` đã nằm trong RAM của MongoDB, trả JSON | 21.095 request/giây. Một triệu request mất **47,4 giây** |
-| Đặt một cược thật trên bet-herox: một tài khoản, số tiền `1`, trừ qua ledger, hạn 2 giây | **65 cược/giây**. 10.000 cược mất **153 giây**, cả 10.000 đều HTTP 200. Cùng tốc độ đó, một triệu cược khoảng **4 giờ 15 phút** |
+| Đặt một cược thật trên bet-herox: một tài khoản, số tiền `1`, trừ qua ledger, hạn 2 giây | **65 cược/giây**. 10.000 cược mất **153 giây**, cả 10.000 đều HTTP 200. Nhân từ 153 giây đó, một triệu cược khoảng **4 giờ 15 phút** |
 | Gọi một bên thứ ba mất 200 ms và phải chờ kết quả | Chưa đo. Phép tính ở mục 6. Ledger trong bài đặt cược là service nội bộ, không phải cổng thanh toán |
 
 Từ response rỗng sang một lần đọc, tốc độ giảm khoảng bảy lần. Từ một lần đọc sang một lần đặt cược, giảm thêm khoảng ba trăm lần. Cùng một chữ “request”.
 
-“Nghĩ trong một giờ” thất bại trước khi hết giờ nếu đề không nói request đó làm gì. Khi đề được hiểu là đặt cược của hệ thống này, số đã có: khoảng 65 lần một giây, và chỉ khi không quá 8 request đang bay. AI không kéo 65 thành một triệu.
+Một giờ trong chuyện này là thời gian người kia cho để suy nghĩ, giải cái đề người kia nêu. Khi việc mỗi request phải làm là đặt cược của hệ thống này, số đã có: khoảng 65 lần một giây, và chỉ khi không quá 8 request đang bay. AI không kéo 65 thành một triệu.
 
 ## 1. Máy và hệ thống đã chạy
 
@@ -128,7 +128,7 @@ Hạn 2 giây không bị chạm. Response thành công có dạng đã thấy �
 {"accountId":1,"amount":1,"heroId":1,"matchId":1,"id":0,"traceId":"trace-mxafulxg-lfhu6x51"}
 ```
 
-Một triệu cược ở đúng tốc độ này là 1.000.000 / 65 ≈ **4 giờ 15 phút**. Đó là phép nhân từ 10.000 request đã chạy hết, không phải một vòng chạy đủ một triệu. Phép nhân còn giả định trận vẫn `Open` suốt thời gian đó và MySQL không chậm thêm khi saga đã dài. Trận nhà trong thiết kế chỉ mở cửa đặt khoảng 2 phút, rồi reveal, rồi settle ở phút thứ 5. 153 giây đã gần hết cửa 2 phút đó cho 10.000 người. Một triệu người không đi qua cửa ấy bằng cách gọi đồng bộ.
+Một triệu cược ở đúng tốc độ này là 1.000.000 / 10.000 × 153,08 giây = 15.308 giây, khoảng **4 giờ 15 phút**. Đó là phép nhân từ 10.000 request đã chạy hết, không phải một vòng chạy đủ một triệu. Phép nhân còn giả định trận vẫn `Open` suốt thời gian đó và MySQL không chậm thêm khi saga đã dài. Trận nhà trong thiết kế chỉ mở cửa đặt khoảng 2 phút, rồi reveal, rồi settle ở phút thứ 5. 153 giây đã gần hết cửa 2 phút đó cho 10.000 người. Một triệu người không đi qua cửa ấy bằng cách gọi đồng bộ.
 
 ### 4.4. Ba bậc, cùng 10.000 request
 
@@ -144,7 +144,7 @@ Người nghe “một triệu request” mà không hỏi request làm gì có 
 
 Mỗi request giữ một chỗ trong lúc chờ: một kết nối, một luồng, một slot trong pool. Số request hoàn thành trong một giây xấp xỉ số chỗ đang chờ chia cho thời gian một chỗ phải chờ.
 
-Response rỗng một lượt chờ khoảng một mili-giây khi hệ thống đã bão hòa, ra khoảng 144.000/giây. Query MongoDB chờ khoảng 6 ms ở 128 kết nối, ra khoảng 21.000/giây. Một cược chờ khoảng 118 ms và hệ thống chỉ cho 8 chỗ, ra 65/giây. 8 / 0,118 ≈ 68, cùng bậc với 65 vừa đo.
+Response rỗng một lượt chờ khoảng một mili-giây khi hệ thống đã bão hòa, ra khoảng 144.000/giây. Query MongoDB chờ khoảng 6 ms ở 128 kết nối, ra 21.095/giây. Một cược chờ khoảng 118 ms và hệ thống chỉ cho 8 chỗ, ra 65/giây. 8 / 0,118 ≈ 68, cùng bậc với 65 vừa đo.
 
 Luật này không cộng theo số dòng code. Nó cộng theo những lần phải chờ một thành phần khác, và theo số chỗ được phép chờ:
 
@@ -178,16 +178,24 @@ Cùng bốn chữ “một triệu request”, buổi đo đã ra bốn bài kh�
 |---|---|---|
 | 1 triệu response `1` / giây, nhiều request một vòng ghi | Không đụng domain | Làm được trên máy này: 2,08 triệu/giây |
 | 1 triệu vòng socket / giây, hết vòng này mới sang vòng sau | Không đụng domain | Không làm được. Trần 120.000–250.000 |
-| 1 triệu lần đọc một user và trả record | Một query | 47,4 giây, khoảng 21.000/giây |
-| 1 triệu lần đặt cược của hệ thống này | Saga, ledger, một lần mỗi tài khoản, tối đa 8 đang bay | Khoảng 4 giờ 15 phút nếu tốc độ 65/giây giữ được. Cửa đặt của một trận chỉ khoảng 2 phút |
+| 1 triệu lần đọc một user và trả record | Một query | 47,4 giây, 21.095/giây |
+| 1 triệu lần đặt cược của hệ thống này | Saga, ledger, một lần mỗi tài khoản, tối đa 8 đang bay | Khoảng 4 giờ 15 phút, nhân từ 153 giây cho 10.000 lần. Cửa đặt của một trận chỉ khoảng 2 phút |
 
 “Cùng lúc” còn nhập nhằng thêm một bậc. Một triệu request đến trong cùng một giây là lưu lượng. Một triệu request đang mở trong cùng một tích tắc là một triệu kết nối. Bài socket cho thấy riêng việc hoàn thành một triệu vòng chờ nhau trong một giây đã thất bại khi response chỉ có một byte. Domain còn chậm hơn hàng nghìn lần so với vòng đó.
 
 Domain của bet-herox không phải hàm trả về `1`. Đặt cược còn cửa sổ thời gian, một lần đặt trên một trận, trừ tiền một lần, và trả `amount × 2` khi thắng. Những thứ đó là lý do có người, có transaction, có bản ghi. Nhét tất cả vào một handler đồng bộ rồi đòi một triệu lần cùng lúc là bỏ cái làm nên domain, chỉ giữ cái nhãn. Bài đo mục 4 là cái nhãn đó khi được điền bằng code đang chạy: 65 lần một giây.
 
-Một giờ đủ để nói hướng xử lý **sau khi** đề đã rõ: nhận vào thì trả lời ngay, phần nặng xếp hàng, giới hạn số việc đang bay, xử lý đúng một lần, không gọi bên thứ ba trên request mà người chơi đang chờ, và nói trước mức nào thì từ chối. Hệ thống này đã có một phần của hướng đó: cap 8, hạn 2 giây, một cược mỗi tài khoản. Một giờ không đủ để xây nốt phần còn lại, và không đủ để bắt đầu nếu người ra đề không nói được request làm gì.
+Hướng xử lý khi đã rõ request làm gì: nhận vào thì trả lời ngay, phần nặng xếp hàng, giới hạn số việc đang bay, xử lý đúng một lần, không gọi bên thứ ba trên request mà người chơi đang chờ, và nói trước mức nào thì từ chối. Hệ thống này đã có một phần của hướng đó: cap 8, hạn 2 giây, một cược mỗi tài khoản.
 
-Hỏi lại “bài thực sự là gì” là bước đầu của thiết kế. Không phải lời bảo người kia ngu. Câu “đừng nghĩ tôi ngu” xuất hiện khi chỗ trống bị chỉ vào, và người có chỗ trống nghe thành lời xúc phạm. Thể diện không điền được nội dung đề. Sau khi điền bằng đặt cược thật, câu trả lời là 153 giây cho 10.000 lần, không phải một giờ cho một triệu lần.
+Một giờ là thời gian người kia cho để suy nghĩ, giải cái đề người kia nêu ra. Lời tại bàn là của A, người ra đề, và B, người ngồi cùng.
+
+A: Xử lý thế nào khi một triệu request gọi tới domain cùng lúc. Cho một giờ suy nghĩ để giải.
+
+B: Một giờ này là để suy nghĩ giải quyết bài toán đó. Nếu giải đơn giản như dùng Go vừa rồi, miễn là đạt được một triệu request cùng lúc, thì quá là đơn giản, nói được ngay, chẳng cần tới một giờ. Nhưng một hệ thống lớn phức tạp thực sự thì cả một hội đồng cần bàn bạc cân nhắc từng tí. Làm được một triệu request là một chuyện, còn liên quan tới chi phí, công sức, làm sao bảo vệ được business domain. Vậy mới cần hỏi để lấy thêm thông tin.
+
+A: Đừng nghĩ tôi ngu. AI giải được mọi việc. Tương lai mọi người nghỉ việc vì AI. Tôi gặp nhiều người như ông rồi, tôi không thèm chấp.
+
+A không đưa thêm thông tin. Không ai nói A ngu. A tự đưa chữ đó vào.
 
 ## 8. AI làm được gì trong buổi này, và không làm được gì
 
@@ -204,7 +212,7 @@ AI không đo giúp bằng cách tưởng tượng ra số đẹp hơn. Lần qu
 
 “AI giải quyết được mọi việc, mọi người nghỉ hết” vỡ ở chỗ việc không nằm trong file nguồn. Việc nằm ở chỗ nào được phép chờ, chỗ nào được phép mất, chỗ nào trừ tiền một lần, và bên thứ ba chịu tải bao nhiêu. Những câu đó không được sinh ra từ một model. Chúng được trả lời bởi người chịu trách nhiệm khi câu trả lời sai. Cho mọi người nghỉ là xóa người trả lời, không xóa 118 ms của một lần đặt, và không xóa deadlock lúc nạp 10.000 số dư.
 
-AI còn làm cho kiểu ra đề này dễ ngụy trang hơn. Một giờ là đủ để một model viết một bài kiến trúc có hàng đợi, có autoscaling, có chữ “eventual consistency”, và một sơ đồ rất thẳng. Bài đó trông như một giải pháp. Nó không đụng đến 153 giây vừa đo, vì nó không hề chạy. Người không biết hỏi “request này chờ ai?” sẽ nhận bài đó như một thiết kế. Người biết hỏi thì bị bảo là đang coi thường người ra đề.
+AI còn làm cho kiểu ra đề này dễ ngụy trang hơn. Model viết một lúc cũng ra một bài kiến trúc có hàng đợi, có autoscaling, có chữ “eventual consistency”, và một sơ đồ rất thẳng. Bài đó trông như một giải pháp. Nó không đụng đến 153 giây vừa đo, vì nó không hề chạy. Người không biết hỏi “request này chờ ai?” sẽ nhận bài đó như một thiết kế. Người biết hỏi thì bị bảo là đang coi thường người ra đề.
 
 ## 9. Câu trả lời ngắn cho đề một giờ
 
@@ -214,7 +222,7 @@ Nếu đề là “một triệu người đặt cược cùng lúc”, câu tr�
 2. Phần domain nặng và mọi cuộc gọi bên thứ ba chạy sau đó, theo sức chứa đã biết. Sức chứa đã biết của đường đặt hiện tại là 8 request đang bay và khoảng 65 cược thành công mỗi giây trên máy này.
 3. Mỗi ý định có khóa chống làm hai lần. Một triệu request giống hệt nhau không được thành một triệu lần trả thưởng. Luật một cược mỗi tài khoản mỗi trận đã làm việc đó trong bài đo.
 4. Quá sức thì từ chối hoặc xếp hàng có thời hạn. Cap 8 đang từ chối bằng `busy`. Im lặng cho tới khi sập không phải là năng lực chịu tải.
-5. Con số chịu được lấy từ đo cái request thật. 21.095 lần đọc một user không phải số của đặt cược. 2,08 triệu response `1` không phải số của đặt cược. Một bài AI viết trong một giờ mà không chạy cũng không phải.
+5. Con số chịu được lấy từ đo cái request thật. 21.095 lần đọc một user không phải số của đặt cược. 2,08 triệu response `1` không phải số của đặt cược. Một bài AI viết ra mà không chạy cũng không phải.
 
 Không có bước nào trong năm bước đó đòi mọi người nghỉ. Năm bước đó đòi người hiểu domain còn ngồi đó để nói bước 1 được phép làm những gì, và để nhìn 8.792 lỗi deadlock thay vì bảo model rằng nạp số dư đã xong.
 
@@ -222,25 +230,31 @@ Không có bước nào trong năm bước đó đòi mọi người nghỉ. Nă
 
 Bản đủ nằm ở [nguoi-ra-de.md](./nguoi-ra-de.md). Mục này chỉ giữ phần cần để đọc liền với các con số.
 
-Chuyện xảy ra lúc nhậu. Người này mang danh AI engineer, việc họ kể là training, apply AI, và dự án. Họ ném đề một triệu request trong một giờ để ép bí người ngồi cùng bàn. Đề không nói request làm gì. Bị hỏi lại bài thật thì không điền được, rồi cùn: “đừng nghĩ tôi ngu”. Họ còn nói AI giải được mọi việc nên mọi người nên nghỉ.
+Chuyện xảy ra lúc nhậu. A mang danh AI engineer, việc A kể là training, apply AI, và dự án. B ngồi cùng bàn. Một giờ là thời gian A cho B để suy nghĩ, giải cái đề A nêu ra.
 
-Ép bí chỉ sống khi đề còn mơ hồ. Hỏi request làm gì là phá nước đó. Cùn là bước sau khi nước ép đã hết: không sửa đề, chuyển cuộc nói sang tư cách người hỏi, để khỏi phải nhận một đề trống trước cả bàn.
+A: Xử lý thế nào khi một triệu request gọi tới domain cùng lúc. Cho một giờ suy nghĩ để giải.
 
-Câu hỏi lại nhằm vào đề. Câu đáp nhằm vào họ. Không ai nói họ ngu. Họ tự đưa chữ đó vào, vì chỗ trống của đề đã dính vào danh từ trước. “Một giờ” giữ họ ở ghế ra đề. Hỏi bài thật là lật ghế. Họ giật ghế bằng thể diện, vì nội dung thì không có.
+B: Một giờ này là để suy nghĩ giải quyết bài toán đó. Nếu giải đơn giản như dùng Go vừa rồi, miễn là đạt được một triệu request cùng lúc, thì quá là đơn giản, nói được ngay, chẳng cần tới một giờ. Nhưng một hệ thống lớn phức tạp thực sự thì cả một hội đồng cần bàn bạc cân nhắc từng tí. Làm được một triệu request là một chuyện, còn liên quan tới chi phí, công sức, làm sao bảo vệ được business domain. Vậy mới cần hỏi để lấy thêm thông tin.
 
-Danh nghề giải thích kiểu mù. Training và apply đang được chấm bằng bài viết trôi và demo. Một giờ với model ra một bài kiến trúc trông như một giải pháp, và trong phòng không có đồng hồ. Từ đó họ tin AI làm được mọi việc, và người khác chỉ đang sản xuất thứ model viết thay được. “Một triệu request” là con số để lấy uy. Người đã từng đụng cap 8, hạn 2 giây, hoặc một deadlock sẽ hỏi request làm gì trước khi giao bài. Họ không hỏi.
+A: Đừng nghĩ tôi ngu. AI giải được mọi việc. Tương lai mọi người nghỉ việc vì AI. Tôi gặp nhiều người như ông rồi, tôi không thèm chấp.
 
-Ba dòng đã đo là chỗ họ từ chối đứng vào:
+Ép bí sống khi B nhận bài và nói một hướng chung chung, hoặc im. B không đi hai lối đó. Bài Go thì nói được ngay, chẳng cần tới một giờ. Hệ thống lớn thì cả hội đồng phải bàn chi phí, công sức, và cách bảo vệ business domain, nên B hỏi thêm thông tin. Cùn là bước sau câu đó: A không đưa thêm thông tin, nói đừng nghĩ tôi ngu, kéo AI và chuyện mọi người nghỉ việc vào, rồi bảo đã gặp nhiều người như B, không thèm chấp.
+
+Câu của B nhằm vào đề. Câu của A nhằm vào chính A. Không ai nói A ngu. A tự đưa chữ đó vào.
+
+Danh nghề giải thích kiểu mù. Training và apply đang được chấm bằng bài viết trôi và demo. Model viết một lúc cũng ra một bài kiến trúc trông như một giải pháp, và trong phòng không có đồng hồ. Từ đó A tin AI làm được mọi việc, và người khác chỉ đang sản xuất thứ model viết thay được. “Một triệu request” là con số để lấy uy. Người đã từng đụng cap 8, hạn 2 giây, hoặc một deadlock sẽ hỏi request làm gì trước khi giao bài. A không hỏi.
+
+Ba dòng đã đo là chỗ A từ chối đứng vào:
 
 | Request | Kết quả |
 |---|---|
 | Trả về `1` | 144.000/giây, hoặc 2,08 triệu/giây nếu gửi gộp |
-| Đọc một user | 21.000/giây. Một triệu lần mất 47,4 giây |
+| Đọc một user | 21.095/giây. Một triệu lần mất 47,4 giây |
 | Đặt một cược | 65/giây. 10.000 lần mất 153 giây |
 
-Lấy dòng đầu làm năng lực hệ thống thì một giờ nghe có vẻ đủ. Dòng cuối là domain đang chạy. Nạp số dư còn một fact model không thấy: 32 request cùng lúc, 8.792 lần HTTP 500 vì deadlock. Code trông xong không có nghĩa nạp đã xong.
+Dòng đầu là bài Go mà B nói quá đơn giản, nói được ngay. Dòng cuối là đặt cược đang chạy. Nạp số dư còn một fact model không thấy: 32 request cùng lúc, 8.792 lần HTTP 500 vì deadlock. Code trông xong không có nghĩa nạp đã xong.
 
-Họ hành xử như giám khảo, không như người phải đưa dự án qua một ràng buộc. Giám khảo không cần đề đúng, chỉ cần người kia làm bài. Khi đề trống bị chỉ ra, họ cấm nghi ngờ thay vì điền đề. Có thể họ vẫn giỏi soạn dữ liệu, chỉnh buổi training, hoặc viết prompt. Vụ này không đụng việc đó. Vụ này chỉ cho thấy danh đang đứng thay cho một mô hình vận hành, và khi danh bị chạm thì danh được bảo vệ.
+A hành xử như giám khảo, không như người phải đưa dự án qua một ràng buộc. Giám khảo không cần đề đúng, chỉ cần người kia làm bài. Khi B hỏi thêm thông tin, A cấm nghi ngờ thay vì đưa thông tin. Có thể A vẫn giỏi soạn dữ liệu, chỉnh buổi training, hoặc viết prompt. Vụ này không đụng việc đó. Vụ này chỉ cho thấy danh đang đứng thay cho một mô hình vận hành, và khi danh bị chạm thì danh được bảo vệ.
 
 ## 11. Việc tài liệu này không chứng minh
 
