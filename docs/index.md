@@ -62,6 +62,6 @@ One process and one MySQL database. These files stay. Do not edit them to match 
 
 [The 2026-12-05 request-rate record](./record/localhost-1m-rps.md). A trivial body on this Mac. It does not measure the game API.
 
-[The same day: empty response, one MongoDB read, and 10,000 real stakes](./record/mot-trieu-request.md). Why an unspecified million requests is not a one-hour problem, and why an AI does not delete the wait.
+[The same day: empty response, one MongoDB read, and 10,000 real stakes](./record/mot-trieu-request.md). A gave one hour to think through the problem A had just set. The measurements are what that problem becomes once a request has to do something. An AI does not delete the wait.
 
-[The person who set that question](./record/nguoi-ra-de.md). The title, the empty problem, and the line “don’t think I’m stupid.”
+[The person who set that question](./record/nguoi-ra-de.md). What A and B said at the table, including “don’t think I’m stupid.”
